@@ -1,0 +1,160 @@
+// Boots the real server and plays a game over Socket.IO.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { io as ioClient } from 'socket.io-client';
+
+const PORT = 39000 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const H = { 'Content-Type': 'application/json', 'X-Requested-With': 'AwesomeQuiz' };
+let server;
+let cookie = '';
+
+before(async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aq-int-'));
+  server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'integration-pass-1', NODE_ENV: 'test' },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch(`${BASE}/healthz`)).ok) return; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('server did not start');
+});
+after(() => server?.kill());
+
+const api = async (method, url, body, extra = {}) => {
+  const res = await fetch(`${BASE}/api${url}`, {
+    method, headers: { ...H, cookie, ...extra }, body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => null), res };
+};
+
+test('security headers are present', async () => {
+  const res = await fetch(`${BASE}/`);
+  assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('API requires authentication', async () => {
+  assert.equal((await api('GET', '/quizzes')).status, 401);
+});
+
+test('CSRF: state-changing requests need the custom header and same origin', async () => {
+  let r = await api('POST', '/auth/login', { username: 'admin', password: 'x' }, { 'X-Requested-With': '' });
+  assert.equal(r.status, 403);
+  r = await api('POST', '/auth/login', { username: 'admin', password: 'x' }, { Origin: 'https://evil.example' });
+  assert.equal(r.status, 403);
+});
+
+test('login sets an httpOnly SameSite=Strict cookie', async () => {
+  const r = await api('POST', '/auth/login', { username: 'admin', password: 'integration-pass-1' });
+  assert.equal(r.status, 200);
+  const setCookie = r.res.headers.get('set-cookie');
+  assert.match(setCookie, /HttpOnly/i);
+  assert.match(setCookie, /SameSite=Strict/i);
+  cookie = setCookie.split(';')[0];
+});
+
+test('uploads reject non-images', async () => {
+  const fd = new FormData();
+  fd.append('image', new Blob(['<svg onload="alert(1)"/>'], { type: 'image/png' }), 'x.png');
+  const res = await fetch(`${BASE}/api/uploads`, { method: 'POST', headers: { cookie, 'X-Requested-With': 'AwesomeQuiz' }, body: fd });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'unsupported_image');
+});
+
+test('incomplete quiz cannot be started', async () => {
+  const { body } = await api('POST', '/quizzes', { title: 'Empty' });
+  const r = await api('POST', '/games', { quizId: body.quiz.id });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.error, 'quiz_incomplete');
+});
+
+const connect = (headers = {}) => ioClient(BASE, { transports: ['websocket'], extraHeaders: headers, reconnection: false });
+const call = (s, ev, payload = {}) => new Promise((resolve) => s.emit(ev, payload, resolve));
+const nextState = (s, ev, pred) => new Promise((resolve) => {
+  const h = (v) => { if (pred(v)) { s.off(ev, h); resolve(v); } };
+  s.on(ev, h);
+});
+
+test('cross-origin socket connections are refused', async () => {
+  const s = connect({ Origin: 'https://evil.example' });
+  const err = await new Promise((resolve) => { s.on('connect_error', resolve); s.on('connect', () => resolve(null)); });
+  assert.ok(err, 'connection should fail');
+  s.close();
+});
+
+test('full game over sockets: join, answer, score, podium', async () => {
+  const { body } = await api('POST', '/quizzes', {
+    title: 'Socket quiz',
+    questions: [{ type: 'choice', text: '1+1?', timeLimit: 5, answers: [{ text: '2', correct: true }, { text: '3' }] }],
+  });
+  const game = await api('POST', '/games', { quizId: body.quiz.id });
+  assert.equal(game.status, 201);
+  const { gameId, pin } = game.body;
+
+  // Anonymous sockets cannot control the game.
+  const intruder = connect();
+  assert.equal((await call(intruder, 'host:join', { gameId })).error, 'unauthorized');
+  intruder.close();
+
+  const host = connect({ cookie });
+  assert.ok((await call(host, 'host:join', { gameId })).ok);
+
+  const p1 = connect();
+  const p2 = connect();
+  assert.equal((await call(p1, 'player:checkPin', { pin: '000000' === pin ? '111111' : '000000' })).error, 'pin_not_found');
+  assert.ok((await call(p1, 'player:checkPin', { pin })).ok);
+  const j1 = await call(p1, 'player:join', { pin, nickname: '<img src=x onerror=alert(1)>' });
+  assert.ok(j1.ok && j1.token);
+  assert.equal((await call(p2, 'player:join', { pin, nickname: '<IMG SRC=X ONERROR=ALERT(1)>' })).error, 'nickname_taken');
+  assert.ok((await call(p2, 'player:join', { pin, nickname: 'Bob' })).ok);
+
+  // Answering before the question opens is refused.
+  assert.equal((await call(p1, 'player:answer', { index: 0 })).error, 'not_accepting');
+
+  const q1 = nextState(p1, 'player:state', (v) => v.state === 'question');
+  assert.ok((await call(host, 'host:next')).ok); // lobby -> intro
+  assert.ok((await call(host, 'host:next')).ok); // skip intro -> question
+  const qv = await q1;
+  // Players never receive correctness before the reveal.
+  assert.equal(JSON.stringify(qv).includes('correct'), false);
+
+  assert.ok((await call(p1, 'player:answer', { index: 0 })).ok);
+  assert.equal((await call(p1, 'player:answer', { index: 1 })).error, 'already_answered');
+  const reveal1 = nextState(p1, 'player:state', (v) => v.state === 'reveal');
+  const reveal2 = nextState(p2, 'player:state', (v) => v.state === 'reveal');
+  assert.ok((await call(p2, 'player:answer', { index: 1 })).ok);
+  const [r1, r2] = await Promise.all([reveal1, reveal2]);
+  assert.equal(r1.result.correct, true);
+  assert.ok(r1.result.points > 900 && r1.result.points <= 1000);
+  assert.equal(r2.result.correct, false);
+  assert.equal(r2.result.points, 0);
+  assert.equal(r1.rank, 1);
+  assert.equal(r2.behind.gap, r1.me.score);
+
+  // Reconnect with the stored token keeps the score.
+  p1.close();
+  const p1b = connect();
+  const st = nextState(p1b, 'player:state', () => true);
+  assert.ok((await call(p1b, 'player:rejoin', { pin, token: j1.token })).ok);
+  assert.equal((await st).me.score, r1.me.score);
+  assert.equal((await call(p2, 'player:rejoin', { pin, token: 'forged' })).error, 'session_expired');
+
+  const podium = nextState(p1b, 'player:state', (v) => v.state === 'podium');
+  assert.ok((await call(host, 'host:next')).ok); // reveal -> podium (last question)
+  assert.equal((await podium).rank, 1);
+
+  await call(host, 'host:end');
+  // The PIN is single-use: after the game it no longer works.
+  assert.equal((await call(p2, 'player:checkPin', { pin })).error, 'pin_not_found');
+  const hist = await api('GET', '/games/history');
+  assert.equal(hist.body.games[0].results.length, 2);
+  [host, p1b, p2].forEach((s) => s.close());
+});

@@ -1,0 +1,98 @@
+# AwesomeQuiz
+
+Een realtime multiplayer-quizapp in één container. De quizmaster maakt quizzen in de browser en presenteert ze op een laptop of beamer. Deelnemers spelen mee op hun telefoon.
+
+- **Beheer** (`/admin`): inloggen, quizzen maken (met afbeeldingen), instellingen (taal, thema, spelverloop), gebruikers en geschiedenis
+- **Presentatiemodus** (`/host/<id>`): welkomstscherm met PIN en QR-code, vragen met afteltimer, antwoordverdeling, tussenstand en podium
+- **Spelers** (`/`): meedoen via link, QR-code of de eenmalige 6-cijferige game-PIN. Een goed antwoord levert meer punten op naarmate je sneller antwoordt.
+
+## Snel starten met Docker
+
+```bash
+cp .env.example .env        # pas PUBLIC_URL en ADMIN_PASSWORD aan
+docker compose up -d --build
+docker compose logs awesomequiz   # toont het admin-wachtwoord als je er zelf geen hebt ingesteld
+```
+
+Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct onder **Instellingen → Mijn account**.
+
+> **Belangrijk:** zet `PUBLIC_URL` op het adres waarop telefoons de server kunnen bereiken (bijv. `http://192.168.1.10:3000` of `https://quiz.jouwdomein.nl`). Dat adres staat in de QR-code en de join-link.
+
+### Configuratie (omgevingsvariabelen)
+
+| Variabele | Standaard | Betekenis |
+|---|---|---|
+| `ADMIN_USERNAME` | `admin` | Eerste beheerder (alleen bij de allereerste start) |
+| `ADMIN_PASSWORD` | *(willekeurig, staat in de logs)* | Minimaal 10 tekens |
+| `PUBLIC_URL` | *(adres van de request)* | Basis-URL voor QR-code en join-link |
+| `COOKIE_SECURE` | `false` in compose | Zet op `true` achter HTTPS (aanbevolen) |
+| `TRUST_PROXY` | – | Zet op `1` achter een reverse proxy (Caddy, Traefik, nginx) |
+| `MAX_PLAYERS` | `200` | Maximaal aantal spelers per spel |
+| `MAX_UPLOAD_MB` | `5` | Maximale grootte van afbeeldingen |
+| `SESSION_TTL_HOURS` | `12` | Hoe lang een beheerder ingelogd blijft |
+
+Alle data (SQLite-database en geüploade afbeeldingen) staat in het volume `quizdata` (`/data`).
+
+### HTTPS
+
+Voor gebruik via internet zet je er een reverse proxy met TLS voor. Een voorbeeld met Caddy:
+
+```
+quiz.jouwdomein.nl {
+    reverse_proxy awesomequiz:3000
+}
+```
+
+Zet daarna `COOKIE_SECURE=true`, `TRUST_PROXY=1` en `PUBLIC_URL=https://quiz.jouwdomein.nl`.
+
+## Lokaal ontwikkelen
+
+Vereist Node.js 22.13 of nieuwer. Er is geen build-stap.
+
+```bash
+npm install
+ADMIN_PASSWORD=een-lang-wachtwoord npm run dev
+```
+
+```bash
+npm test
+```
+
+## Zo werkt een spel
+
+1. **Beheer → Start** bij een quiz. De presentatie opent met de PIN, de QR-code en de spelers die binnenkomen. Klik op een speler om die te verwijderen, of vergrendel het spel met het slotje.
+2. Spelers scannen de QR-code (of gaan naar het adres en vullen de PIN in), kiezen een bijnaam en tikken op hun avatar om een andere te kiezen.
+3. Per vraag krijg je eerst een korte aankondiging (5 sec), daarna gaat de timer lopen. Op de telefoon staan de vraag en de antwoordknoppen.
+4. Als iedereen heeft geantwoord of de tijd op is, toont het scherm de antwoordverdeling. Elke speler ziet op de eigen telefoon goed/fout, de verdiende punten, de reeks en de huidige positie.
+5. Tussenstand → volgende vraag → … → podium met confetti. De uitslag komt in **Geschiedenis**.
+
+**Bediening van de presentatie:** `Spatie`/`→` = volgende · `F` = volledig scherm · `M` = geluid aan/uit. Rechtsonder staan knoppen voor vergrendelen, geluid, volledig scherm en stoppen.
+
+### Puntentelling
+
+- Goed antwoord: tussen **500 en 1.000 punten**, afhankelijk van de snelheid (direct antwoorden = 1.000, op de valreep = 500)
+- **Dubbele punten** per vraag instelbaar (tot 2.000), of **geen punten** voor een opwarmvraag
+- **Reeksbonus** (aan/uit te zetten): +100 per opeenvolgend goed antwoord, maximaal +500
+- De server meet de tijd, zodat de klok van de telefoon geen invloed heeft
+
+## Beveiliging
+
+- Wachtwoorden worden gehasht met **scrypt**. Na 5 mislukte pogingen wordt een account 15 minuten geblokkeerd, en er is een rate limit op het inloggen.
+- Sessies zijn willekeurige tokens; in de database staat alleen de hash. De cookie is `HttpOnly` en `SameSite=Strict`, en `Secure` + `__Host-`-prefix via HTTPS. Bij een wachtwoordwijziging worden andere sessies uitgelogd.
+- **CSRF-bescherming**: same-origin-controle plus een verplichte custom header op alle wijzigende API-calls
+- **Strikte Content-Security-Policy** zonder inline scripts. Alle gebruikersinvoer wordt als tekst gerenderd (nooit via `innerHTML`), dus geen XSS via bijnamen of quizteksten.
+- **Uploads** worden gecontroleerd op magic bytes (alleen PNG/JPG/GIF/WebP; SVG wordt geweigerd), krijgen een willekeurige naam en worden geserveerd met `nosniff` en een sandbox-CSP
+- **WebSockets** weigeren cross-origin verbindingen. Hostacties vereisen een ingelogde eigenaar.
+- **Spelintegriteit**: spelers krijgen pas na afloop van een vraag te zien welk antwoord goed was. Je kunt maar één keer antwoorden, alleen binnen de tijd. Brute-forcen van de PIN wordt afgeremd per IP. De PIN werkt niet meer zodra het spel is beëindigd.
+- Rollen: een **beheerder** beheert gebruikers en instellingen; een **quizmaster** ziet alleen de eigen quizzen
+- De Docker-container draait als non-root met een read-only filesystem, zonder Linux-capabilities en met `no-new-privileges`
+
+## Techniek
+
+Eén Node.js-applicatie (Express + Socket.IO) die zowel de API als de frontend serveert. Opslag gebeurt in SQLite (ingebouwd in Node). De frontend is vanilla JavaScript met ES-modules, zonder build-stap of framework. Het geluid wordt gesynthetiseerd met de Web Audio API, dus er zijn geen audiobestanden nodig.
+
+```
+src/            server: auth, API, quizopslag, uploads, game-engine (src/game)
+public/         frontend: admin, host (presentatie), play (telefoon)
+test/           unit- en integratietests (inclusief een volledig spel via sockets)
+```
