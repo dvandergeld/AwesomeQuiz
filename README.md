@@ -24,6 +24,11 @@ Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct
 - **Taal van het beheer**: Nederlands (standaard) of Engels, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
 - **Taal per quiz**: in de editor onder **Quiz-instellingen → Taal van de quiz**. Het presentatiescherm en de telefoons van de spelers gebruiken dan die taal, los van de taal van het beheer.
 
+### Profielfoto en quizmaster op het welkomstscherm
+
+- Iedere beheerder of quizmaster kan onder **Instellingen → Mijn account** een profielfoto uploaden. De foto wordt in de browser vierkant bijgesneden en verkleind (512×512); daarbij worden ook metadata zoals de GPS-locatie verwijderd.
+- Per quiz zet je onder **Quiz-instellingen → Welkomstscherm → Quizmaster tonen** de naam en foto van de quizmaster aan of uit (standaard uit). Getoond wordt de quizmaster die het spel start.
+
 ### Configuratie (omgevingsvariabelen)
 
 | Variabele | Standaard | Betekenis |

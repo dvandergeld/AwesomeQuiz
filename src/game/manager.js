@@ -20,7 +20,7 @@ function newPin() {
   throw new Error('pin_space_exhausted');
 }
 
-export async function createGame({ quiz, hostUserId, baseUrl }) {
+export async function createGame({ quiz, hostUserId, host, baseUrl }) {
   const id = crypto.randomBytes(16).toString('hex');
   const pin = newPin();
   const joinUrl = `${baseUrl}/?pin=${pin}`;
@@ -28,7 +28,7 @@ export async function createGame({ quiz, hostUserId, baseUrl }) {
   const qrDataUri = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
   const settings = { ...getSettings(), maxPlayers: config.maxPlayersPerGame };
   const game = new Game({
-    id, pin, quiz, hostUserId, settings, joinUrl, qrDataUri,
+    id, pin, quiz, hostUserId, host, settings, joinUrl, qrDataUri,
     emitter: {
       toHost: (view) => ioRef?.to(hostRoom(id)).emit('host:state', view),
       toPlayer: (socketId, view) => ioRef?.to(socketId).emit('player:state', view),

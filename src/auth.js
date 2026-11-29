@@ -83,12 +83,12 @@ export function destroyUserSessions(userId, exceptToken) {
 export function userFromToken(token) {
   if (!token || typeof token !== 'string' || token.length > 100) return null;
   const row = db.prepare(`
-    SELECT u.id, u.username, u.display_name, u.role, s.expires_at
+    SELECT u.id, u.username, u.display_name, u.role, u.avatar, s.expires_at
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?`).get(sha256(token));
   if (!row) return null;
   if (row.expires_at < now()) { destroySession(token); return null; }
-  return { id: row.id, username: row.username, displayName: row.display_name, role: row.role };
+  return { id: row.id, username: row.username, displayName: row.display_name, role: row.role, avatar: row.avatar };
 }
 
 export function purgeExpiredSessions() {

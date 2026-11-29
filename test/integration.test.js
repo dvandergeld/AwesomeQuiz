@@ -81,6 +81,39 @@ test('app name and per-quiz language are configurable', async () => {
   assert.equal(upd.body.quiz.language, null); // unknown language -> app default
 });
 
+test('profile photo and optional quiz master on the welcome screen', async () => {
+  // Only images uploaded to this server are accepted as avatar.
+  let r = await api('PUT', '/auth/profile', { avatar: 'https://evil.example/me.png' });
+  assert.equal(r.status, 400);
+  const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+  const fd = new FormData();
+  fd.append('image', new Blob([png], { type: 'image/png' }), 'me.png');
+  const up = await fetch(`${BASE}/api/uploads`, { method: 'POST', headers: { cookie, 'X-Requested-With': 'AwesomeQuiz' }, body: fd });
+  const { url } = await up.json();
+  r = await api('PUT', '/auth/profile', { avatar: url, displayName: 'Dennis' });
+  assert.equal(r.body.user.avatar, url);
+  assert.equal((await api('GET', '/auth/me')).body.user.avatar, url);
+
+  const question = { type: 'truefalse', text: 'Q', answers: [{ correct: true }, { correct: false }] };
+  const lobbyFor = async (showHost) => {
+    const { body } = await api('POST', '/quizzes', { title: `Host ${showHost}`, showHost, questions: [question] });
+    assert.equal(body.quiz.showHost, showHost);
+    const { gameId } = (await api('POST', '/games', { quizId: body.quiz.id })).body;
+    const host = connect({ cookie });
+    const view = nextState(host, 'host:state', () => true);
+    await call(host, 'host:join', { gameId });
+    const v = await view;
+    await call(host, 'host:end');
+    host.close();
+    return v;
+  };
+  assert.deepEqual((await lobbyFor(true)).quizmaster, { name: 'Dennis', avatar: url });
+  assert.equal((await lobbyFor(false)).quizmaster, null);
+
+  r = await api('PUT', '/auth/profile', { avatar: null });
+  assert.equal(r.body.user.avatar, null);
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });

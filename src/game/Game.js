@@ -31,11 +31,12 @@ export function scoreFor({ correct, elapsedMs, limitMs, pointsMode, streak, stre
 }
 
 export class Game {
-  constructor({ id, pin, quiz, hostUserId, settings, joinUrl, qrDataUri, emitter }) {
+  constructor({ id, pin, quiz, hostUserId, host, settings, joinUrl, qrDataUri, emitter }) {
     this.id = id;
     this.pin = pin;
     this.quiz = quiz;
     this.hostUserId = hostUserId;
+    this.host = host || null; // { name, avatar } of the quiz master presenting
     this.settings = settings;
     this.joinUrl = joinUrl;
     this.qrDataUri = qrDataUri;
@@ -307,6 +308,8 @@ export class Game {
     if (this.state === 'lobby') {
       base.joinUrl = this.joinUrl;
       base.qr = this.qrDataUri;
+      // Optional per quiz: introduce the quiz master on the welcome screen.
+      base.quizmaster = this.quiz.showHost && this.host ? this.host : null;
     }
     if (['intro', 'question', 'reveal'].includes(this.state)) {
       base.question = this.publicQuestion(this.state !== 'intro');

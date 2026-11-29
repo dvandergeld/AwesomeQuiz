@@ -66,6 +66,9 @@ CREATE TABLE IF NOT EXISTS games (
 // ---------- migrations for existing databases ----------
 const quizColumns = db.prepare('PRAGMA table_info(quizzes)').all().map((c) => c.name);
 if (!quizColumns.includes('language')) db.exec('ALTER TABLE quizzes ADD COLUMN language TEXT');
+if (!quizColumns.includes('show_host')) db.exec('ALTER TABLE quizzes ADD COLUMN show_host INTEGER NOT NULL DEFAULT 0');
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
 
 export const now = () => Date.now();
 

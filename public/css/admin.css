@@ -315,3 +315,29 @@
 .field .label .icon { color: var(--accent); }
 .field .label { display: flex; align-items: center; gap: 6px; }
 .setting-row input.narrow { width: 280px; }
+
+/* ---- profile photos ---- */
+.user-avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: inline-grid; place-items: center;
+  font-weight: 1000; flex: none; overflow: hidden;
+}
+.user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.user-avatar.me-avatar { background: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .6); }
+.user-avatar.sm { width: 30px; height: 30px; font-size: .85rem; }
+.user-avatar.md { width: 52px; height: 52px; font-size: 1.3rem; }
+.user-avatar.xl { width: 96px; height: 96px; font-size: 2.4rem; }
+.user-cell { display: inline-flex; align-items: center; gap: 10px; }
+
+.photo-row { display: flex; align-items: center; gap: 18px; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.photo-drop { position: relative; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; flex: none; transition: transform .15s var(--ease); }
+.photo-drop:hover { transform: scale(1.04); }
+.photo-drop .user-avatar { box-shadow: 0 0 0 4px var(--surface), 0 0 0 6px var(--line); }
+.photo-row.over .photo-drop .user-avatar { box-shadow: 0 0 0 4px var(--surface), 0 0 0 6px var(--accent); }
+.photo-edit { position: absolute; right: -2px; bottom: -2px; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--surface); }
+.photo-text { display: flex; flex-direction: column; gap: 6px; }
+.photo-row.busy .photo-drop::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(255, 255, 255, .6) ; }
+.photo-row.busy .photo-drop::before { content: ''; position: absolute; z-index: 1; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; border: 4px solid var(--surface-3); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+
+.host-preview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; margin-top: 6px; }
+.host-preview > div { display: flex; flex-direction: column; line-height: 1.25; }
+.host-preview .hint { flex-basis: 100%; }

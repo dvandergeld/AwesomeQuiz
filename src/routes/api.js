@@ -5,7 +5,7 @@ import {
   requireAuth, requireAdmin, SESSION_COOKIE, sessionCookieOptions, validatePasswordStrength,
 } from '../auth.js';
 import { loginLimiter } from '../security.js';
-import { uploadMiddleware, saveImage } from '../uploads.js';
+import { uploadMiddleware, saveImage, sanitizeImageRef } from '../uploads.js';
 import {
   sanitizeQuizInput, quizIssues, loadQuiz, listQuizzes, createQuiz, updateQuiz, deleteQuiz, getQuizRow,
   canAccessQuiz, TIME_LIMITS, LIMITS,
@@ -16,7 +16,7 @@ import { config } from '../config.js';
 export const api = express.Router();
 api.use(express.json({ limit: '256kb' }));
 
-const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.displayName ?? u.display_name, role: u.role });
+const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.displayName ?? u.display_name, role: u.role, avatar: u.avatar || null });
 
 // ---------- public ----------
 api.get('/public/settings', (_req, res) => {
@@ -59,9 +59,18 @@ api.post('/auth/password', requireAuth, (req, res) => {
 });
 
 api.put('/auth/profile', requireAuth, (req, res) => {
-  const name = typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 40) : '';
-  db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(name, req.user.id);
-  res.json({ ok: true });
+  const b = req.body || {};
+  if (typeof b.displayName === 'string') {
+    db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(b.displayName.trim().slice(0, 40), req.user.id);
+  }
+  if ('avatar' in b) {
+    // Only references to files uploaded through /api/uploads are accepted; null removes the photo.
+    const avatar = b.avatar === null ? null : sanitizeImageRef(b.avatar);
+    if (b.avatar !== null && !avatar) return res.status(400).json({ error: 'unsupported_image' });
+    db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatar, req.user.id);
+  }
+  const u = db.prepare('SELECT id, username, display_name, role, avatar FROM users WHERE id = ?').get(req.user.id);
+  res.json({ user: publicUser(u) });
 });
 
 // Everything below requires a logged-in quiz master.
@@ -143,7 +152,8 @@ api.post('/games', async (req, res) => {
   const quiz = loadQuiz(row.id);
   const issues = quizIssues(quiz);
   if (issues.length) return res.status(400).json({ error: 'quiz_incomplete', issues });
-  const game = await createGame({ quiz, hostUserId: req.user.id, baseUrl: baseUrlFor(req) });
+  const host = { name: req.user.displayName || req.user.username, avatar: req.user.avatar || null };
+  const game = await createGame({ quiz, hostUserId: req.user.id, host, baseUrl: baseUrlFor(req) });
   res.status(201).json({ gameId: game.id, pin: game.pin });
 });
 
@@ -181,7 +191,7 @@ api.put('/settings', requireAdmin, (req, res) => {
 
 // ---------- users (admin) ----------
 api.get('/users', requireAdmin, (_req, res) => {
-  const users = db.prepare('SELECT id, username, display_name, role, created_at FROM users ORDER BY created_at').all();
+  const users = db.prepare('SELECT id, username, display_name, role, avatar, created_at FROM users ORDER BY created_at').all();
   res.json({ users: users.map((u) => ({ ...publicUser(u), createdAt: u.created_at })) });
 });
 

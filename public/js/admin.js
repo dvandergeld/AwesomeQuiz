@@ -5,6 +5,40 @@ import {
 
 const app = document.getElementById('app');
 const LANG_NAMES = { nl: 'Nederlands', en: 'English' };
+
+/** Round profile picture, or the first letter of the name when there is no photo. */
+function userAvatar(user, cls = '') {
+  const name = user.displayName || user.username || '?';
+  return h(`span.user-avatar${cls ? `.${cls}` : ''}`, { 'aria-hidden': 'true' },
+    user.avatar ? h('img', { src: user.avatar, alt: '' }) : name.slice(0, 1).toUpperCase());
+}
+
+function refreshSidebarUser() {
+  const old = document.querySelector('.me-card .user-avatar');
+  if (old) old.replaceWith(userAvatar(state.user, 'me-avatar'));
+  const name = document.querySelector('.me-text strong');
+  if (name) name.textContent = state.user.displayName || state.user.username;
+}
+
+/** Square-crop and downscale a photo in the browser. Re-encoding also strips EXIF data (e.g. GPS location). */
+function squareImage(file, size = 512) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = Math.min(size, side);
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('encode'))), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new ApiError(400, { error: 'unsupported_image' })); };
+    img.src = url;
+  });
+}
 const state = { user: null, settings: null, publicSettings: null, meta: null };
 let cleanup = null; // called when leaving a route
 
@@ -72,7 +106,7 @@ function layout(active, ...content) {
         }, icon(ic), h('span', label)))),
         h('div.sidebar-foot',
           h('div.me-card',
-            h('span.me-avatar', (state.user.displayName || state.user.username).slice(0, 1).toUpperCase()),
+            userAvatar(state.user, 'me-avatar'),
             h('div.me-text', h('strong', state.user.displayName || state.user.username), h('span', state.user.role === 'admin' ? t('role.admin') : t('role.host')))),
           h('button.icon-btn', { title: t('nav.logout'), 'aria-label': t('nav.logout'), onclick: logout }, icon('logout')))),
       h('main.main', content)));
@@ -259,7 +293,7 @@ async function renderEditor(id) {
   setStatus('saved');
 
   const payload = () => ({
-    title: quiz.title, description: quiz.description, theme: quiz.theme, language: quiz.language, coverImage: quiz.coverImage,
+    title: quiz.title, description: quiz.description, theme: quiz.theme, language: quiz.language, showHost: quiz.showHost, coverImage: quiz.coverImage,
     questions: quiz.questions.map(({ type, text, image, timeLimit, points, answers }) => ({ type, text, image, timeLimit, points, answers })),
   });
 
@@ -537,6 +571,15 @@ async function renderEditor(id) {
       onclick: (e) => { theme = val || null; themes.querySelectorAll('.theme-opt').forEach((b) => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); },
     }, h('span.swatch'), h('span', label))));
     let language = quiz.language;
+    let showHost = !!quiz.showHost;
+    const hostPreview = h('div.host-preview', { hidden: !showHost },
+      userAvatar(state.user, 'md'),
+      h('div', h('span.muted.small', t('host.yourQuizmaster')), h('strong', state.user.displayName || state.user.username)),
+      !state.user.avatar ? h('p.hint', t('editor.showHostNoPhoto'), ' ', h('a', { href: '#/settings', onclick: () => document.querySelector('.overlay')?.click() }, t('nav.settings'))) : null);
+    const showHostSwitch = h('label.switch', h('input', {
+      type: 'checkbox', checked: showHost,
+      onchange: (e) => { showHost = e.target.checked; hostPreview.hidden = !showHost; },
+    }), h('span', t('editor.showHost')));
     const defaultLang = LANG_NAMES[state.settings.language];
     const langSeg = h('div.segmented', [['', t('editor.languageDefault', { lang: defaultLang })], ['nl', LANG_NAMES.nl], ['en', LANG_NAMES.en]].map(([val, label]) => h('button', {
       type: 'button', 'aria-pressed': String((language || '') === val),
@@ -562,13 +605,14 @@ async function renderEditor(id) {
       body: h('div',
         h('div.field', h('label', t('editor.description')), desc),
         h('div.field', h('span.label', icon('globe'), t('editor.language')), langSeg, h('span.hint', t('editor.languageHint'))),
+        h('div.field', h('span.label', icon('users'), t('editor.welcomeScreen')), showHostSwitch, h('span.hint', t('editor.showHostHint')), hostPreview),
         h('div.field', h('span.label', t('editor.cover')), h('div.cover-row', coverPrev, h('button.btn.btn-ghost', { type: 'button', onclick: () => coverInput.click() }, icon('image'), t('editor.chooseImage')), coverInput)),
         h('div.field', h('span.label', t('editor.theme')), themes)),
       actions: [
         { label: t('common.cancel') },
         {
           label: t('common.save'), variant: 'btn-primary',
-          onClick: () => { quiz.description = desc.value; quiz.theme = theme; quiz.language = language; quiz.coverImage = cover; changed(); drawCanvas(); },
+          onClick: () => { quiz.description = desc.value; quiz.theme = theme; quiz.language = language; quiz.showHost = showHost; quiz.coverImage = cover; changed(); drawCanvas(); },
         },
       ],
     });
@@ -704,12 +748,14 @@ async function renderSettings() {
         row(t('settings.sounds'), t('settings.soundsHint'), sw('sounds'))),
       h('section.card.settings-card',
         h('h2', icon('users'), t('settings.account')),
+        profilePhotoRow(),
         h('form', {
           onsubmit: async (e) => {
             e.preventDefault();
             try {
-              await api('PUT', '/auth/profile', { displayName: dn.value });
-              state.user.displayName = dn.value.trim();
+              const r = await api('PUT', '/auth/profile', { displayName: dn.value });
+              state.user = { ...state.user, ...r.user };
+              refreshSidebarUser();
               toast(t('settings.saved'), 'success');
             } catch (ex) { handleError(ex); }
           },
@@ -732,6 +778,52 @@ async function renderSettings() {
         h('button.btn.btn-primary', { type: 'submit' }, t('settings.changePassword'))))));
 }
 
+function profilePhotoRow() {
+  const wrap = h('div.photo-row');
+  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => e.target.files[0] && upload(e.target.files[0]) });
+
+  async function save(avatar) {
+    const r = await api('PUT', '/auth/profile', { avatar });
+    state.user = { ...state.user, ...r.user };
+    refreshSidebarUser();
+    draw();
+  }
+  async function upload(file) {
+    if (file.size > 15 * 1024 * 1024) return toast(errorText('file_too_large'), 'error');
+    wrap.classList.add('busy');
+    try {
+      const fd = new FormData();
+      fd.append('image', await squareImage(file), 'avatar.jpg');
+      const { url } = await api('POST', '/uploads', fd);
+      await save(url);
+      toast(t('settings.photoSaved'), 'success');
+    } catch (e) { handleError(e); } finally { wrap.classList.remove('busy'); input.value = ''; }
+  }
+  function draw() {
+    const has = !!state.user.avatar;
+    mount(wrap,
+      h('button.photo-drop', {
+        type: 'button', title: t('settings.photoChoose'), 'aria-label': t('settings.photoChoose'),
+        onclick: () => input.click(),
+        ondragover: (e) => { e.preventDefault(); wrap.classList.add('over'); },
+        ondragleave: () => wrap.classList.remove('over'),
+        ondrop: (e) => { e.preventDefault(); wrap.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) upload(f); },
+      }, userAvatar(state.user, 'xl'), h('span.photo-edit', icon(has ? 'edit' : 'image'))),
+      h('div.photo-text',
+        h('strong', t('settings.photo')),
+        h('p.hint', t('settings.photoHint')),
+        h('div.inline',
+          h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => input.click() }, icon('image'), has ? t('settings.photoChange') : t('settings.photoChoose')),
+          has ? h('button.btn.btn-ghost.btn-sm.danger-text', {
+            type: 'button',
+            onclick: async () => { try { await save(null); toast(t('settings.photoRemoved'), 'success'); } catch (e) { handleError(e); } },
+          }, icon('trash'), t('editor.removeImage')) : null)),
+      input);
+  }
+  draw();
+  return wrap;
+}
+
 // ================================================================ users
 async function renderUsers() {
   const { users } = await api('GET', '/users');
@@ -740,7 +832,7 @@ async function renderUsers() {
     h('div.card.table-card', h('table.table',
       h('thead', h('tr', h('th', t('users.name')), h('th', t('users.username')), h('th', t('users.role')), h('th', t('users.created')), h('th'))),
       h('tbody', users.map((u) => h('tr',
-        h('td', h('strong', u.displayName || '—')),
+        h('td', h('span.user-cell', userAvatar(u, 'sm'), h('strong', u.displayName || '—'))),
         h('td', u.username),
         h('td', h('span.pill', u.role === 'admin' ? t('role.admin') : t('role.host'))),
         h('td.muted', formatDate(u.createdAt)),

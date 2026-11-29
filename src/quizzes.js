@@ -16,6 +16,7 @@ export function sanitizeQuizInput(input) {
     description: str(q.description, LIMITS.description),
     theme: THEMES.includes(q.theme) ? q.theme : null,
     language: LANGUAGES.includes(q.language) ? q.language : null, // null = app default
+    showHost: q.showHost === true,
     coverImage: sanitizeImageRef(q.coverImage),
     questions: questions.map(sanitizeQuestion),
   };
@@ -83,7 +84,7 @@ export function loadQuiz(id) {
   if (!row) return null;
   const questions = db.prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY position').all(row.id).map(rowToQuestion);
   return {
-    id: row.id, ownerId: row.owner_id, title: row.title, description: row.description, theme: row.theme, language: row.language,
+    id: row.id, ownerId: row.owner_id, title: row.title, description: row.description, theme: row.theme, language: row.language, showHost: row.show_host === 1,
     coverImage: row.cover_image, createdAt: row.created_at, updatedAt: row.updated_at, questions,
   };
 }
@@ -114,8 +115,8 @@ function writeQuestions(quizId, questions) {
 export function createQuiz(ownerId, data) {
   return tx(() => {
     const t = now();
-    const r = db.prepare('INSERT INTO quizzes(owner_id, title, description, cover_image, theme, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(ownerId, data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, t, t);
+    const r = db.prepare('INSERT INTO quizzes(owner_id, title, description, cover_image, theme, language, show_host, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(ownerId, data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, data.showHost ? 1 : 0, t, t);
     const id = Number(r.lastInsertRowid);
     writeQuestions(id, data.questions);
     return id;
@@ -124,8 +125,8 @@ export function createQuiz(ownerId, data) {
 
 export function updateQuiz(id, data) {
   tx(() => {
-    db.prepare('UPDATE quizzes SET title = ?, description = ?, cover_image = ?, theme = ?, language = ?, updated_at = ? WHERE id = ?')
-      .run(data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, now(), id);
+    db.prepare('UPDATE quizzes SET title = ?, description = ?, cover_image = ?, theme = ?, language = ?, show_host = ?, updated_at = ? WHERE id = ?')
+      .run(data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, data.showHost ? 1 : 0, now(), id);
     writeQuestions(id, data.questions);
   });
 }
