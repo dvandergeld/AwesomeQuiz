@@ -1,4 +1,4 @@
-import { db, now, tx, THEMES } from './db.js';
+import { db, now, tx, THEMES, LANGUAGES } from './db.js';
 import { sanitizeImageRef } from './uploads.js';
 
 export const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120, 180, 240];
@@ -15,6 +15,7 @@ export function sanitizeQuizInput(input) {
     title: str(q.title, LIMITS.title).trim(),
     description: str(q.description, LIMITS.description),
     theme: THEMES.includes(q.theme) ? q.theme : null,
+    language: LANGUAGES.includes(q.language) ? q.language : null, // null = app default
     coverImage: sanitizeImageRef(q.coverImage),
     questions: questions.map(sanitizeQuestion),
   };
@@ -82,14 +83,14 @@ export function loadQuiz(id) {
   if (!row) return null;
   const questions = db.prepare('SELECT * FROM questions WHERE quiz_id = ? ORDER BY position').all(row.id).map(rowToQuestion);
   return {
-    id: row.id, ownerId: row.owner_id, title: row.title, description: row.description, theme: row.theme,
+    id: row.id, ownerId: row.owner_id, title: row.title, description: row.description, theme: row.theme, language: row.language,
     coverImage: row.cover_image, createdAt: row.created_at, updatedAt: row.updated_at, questions,
   };
 }
 
 export function listQuizzes(user) {
   const sql = `
-    SELECT q.id, q.title, q.description, q.cover_image, q.updated_at, q.owner_id, u.display_name AS owner_name,
+    SELECT q.id, q.title, q.description, q.cover_image, q.language, q.updated_at, q.owner_id, u.display_name AS owner_name,
       (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) AS question_count,
       (SELECT image FROM questions WHERE quiz_id = q.id AND image IS NOT NULL ORDER BY position LIMIT 1) AS first_image,
       (SELECT COUNT(*) FROM games WHERE quiz_id = q.id) AS play_count
@@ -100,7 +101,7 @@ export function listQuizzes(user) {
   return rows.map((r) => ({
     id: r.id, title: r.title, description: r.description, coverImage: r.cover_image || r.first_image,
     updatedAt: r.updated_at, questionCount: r.question_count, playCount: r.play_count,
-    ownerName: r.owner_name, mine: r.owner_id === user.id,
+    ownerName: r.owner_name, mine: r.owner_id === user.id, language: r.language,
   }));
 }
 
@@ -113,8 +114,8 @@ function writeQuestions(quizId, questions) {
 export function createQuiz(ownerId, data) {
   return tx(() => {
     const t = now();
-    const r = db.prepare('INSERT INTO quizzes(owner_id, title, description, cover_image, theme, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(ownerId, data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, t, t);
+    const r = db.prepare('INSERT INTO quizzes(owner_id, title, description, cover_image, theme, language, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(ownerId, data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, t, t);
     const id = Number(r.lastInsertRowid);
     writeQuestions(id, data.questions);
     return id;
@@ -123,8 +124,8 @@ export function createQuiz(ownerId, data) {
 
 export function updateQuiz(id, data) {
   tx(() => {
-    db.prepare('UPDATE quizzes SET title = ?, description = ?, cover_image = ?, theme = ?, updated_at = ? WHERE id = ?')
-      .run(data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, now(), id);
+    db.prepare('UPDATE quizzes SET title = ?, description = ?, cover_image = ?, theme = ?, language = ?, updated_at = ? WHERE id = ?')
+      .run(data.title || 'Untitled quiz', data.description, data.coverImage, data.theme, data.language ?? null, now(), id);
     writeQuestions(id, data.questions);
   });
 }

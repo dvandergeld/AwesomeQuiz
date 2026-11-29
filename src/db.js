@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS games (
 );
 `);
 
+// ---------- migrations for existing databases ----------
+const quizColumns = db.prepare('PRAGMA table_info(quizzes)').all().map((c) => c.name);
+if (!quizColumns.includes('language')) db.exec('ALTER TABLE quizzes ADD COLUMN language TEXT');
+
 export const now = () => Date.now();
 
 /** Run fn inside a transaction. */

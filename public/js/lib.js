@@ -111,6 +111,13 @@ export function t(key, vars = {}) {
   for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;
 }
+/** Translate into a specific language, regardless of the current UI language. */
+export function tIn(language, key, vars = {}) {
+  let s = dict[language]?.[key] ?? dict.en[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
+  return s;
+}
+
 export function errorText(code) {
   return dict[lang]?.[`err.${code}`] ?? dict.en[`err.${code}`] ?? t('err.generic');
 }

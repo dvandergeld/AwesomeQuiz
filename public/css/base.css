@@ -292,7 +292,7 @@ a { color: var(--accent); font-weight: 700; }
 
 /* brand */
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 1000; letter-spacing: -.02em; }
-.brand-mark { width: 36px; height: 36px; border-radius: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; background: #fff; box-shadow: var(--shadow-s); transform: rotate(-6deg); }
+.brand-mark { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; background: #fff; box-shadow: var(--shadow-s); transform: rotate(-6deg); }
 .brand-mark i { border-radius: 4px; }
 .brand-mark i:nth-child(1) { background: var(--ans-a); }
 .brand-mark i:nth-child(2) { background: var(--ans-b); }

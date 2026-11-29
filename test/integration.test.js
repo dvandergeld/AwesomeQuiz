@@ -69,6 +69,18 @@ test('uploads reject non-images', async () => {
   assert.equal((await res.json()).error, 'unsupported_image');
 });
 
+test('app name and per-quiz language are configurable', async () => {
+  let r = await api('PUT', '/settings', { appName: 'Pubquiz Pro', language: 'nl' });
+  assert.equal(r.body.settings.appName, 'Pubquiz Pro');
+  assert.equal((await api('GET', '/public/settings')).body.appName, 'Pubquiz Pro');
+  r = await api('PUT', '/settings', { appName: '   ' });
+  assert.equal(r.body.settings.appName, 'AwesomeQuiz'); // empty falls back to the default
+  const { body } = await api('POST', '/quizzes', { title: 'L', language: 'en' });
+  assert.equal(body.quiz.language, 'en');
+  const upd = await api('PUT', `/quizzes/${body.quiz.id}`, { ...body.quiz, language: 'klingon' });
+  assert.equal(upd.body.quiz.language, null); // unknown language -> app default
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });
@@ -93,6 +105,7 @@ test('cross-origin socket connections are refused', async () => {
 test('full game over sockets: join, answer, score, podium', async () => {
   const { body } = await api('POST', '/quizzes', {
     title: 'Socket quiz',
+    language: 'en',
     questions: [{ type: 'choice', text: '1+1?', timeLimit: 5, answers: [{ text: '2', correct: true }, { text: '3' }] }],
   });
   const game = await api('POST', '/games', { quizId: body.quiz.id });
@@ -110,7 +123,9 @@ test('full game over sockets: join, answer, score, podium', async () => {
   const p1 = connect();
   const p2 = connect();
   assert.equal((await call(p1, 'player:checkPin', { pin: '000000' === pin ? '111111' : '000000' })).error, 'pin_not_found');
-  assert.ok((await call(p1, 'player:checkPin', { pin })).ok);
+  const check = await call(p1, 'player:checkPin', { pin });
+  assert.ok(check.ok);
+  assert.equal(check.language, 'en'); // quiz language overrides the app default (nl)
   const j1 = await call(p1, 'player:join', { pin, nickname: '<img src=x onerror=alert(1)>' });
   assert.ok(j1.ok && j1.token);
   assert.equal((await call(p2, 'player:join', { pin, nickname: '<IMG SRC=X ONERROR=ALERT(1)>' })).error, 'nickname_taken');

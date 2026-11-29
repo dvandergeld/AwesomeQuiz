@@ -104,7 +104,7 @@ export function attachSockets(httpServer) {
       const g = getGameByPin(pin);
       if (g.locked) return reply({ error: 'game_locked' });
       if (g.state === 'podium' || g.state === 'ended') return reply({ error: 'game_over' });
-      reply({ ok: true, quizTitle: g.quiz.title, theme: g.quiz.theme || g.settings.theme });
+      reply({ ok: true, quizTitle: g.quiz.title, theme: g.quiz.theme || g.settings.theme, language: g.language });
     });
 
     on('player:join', ({ pin, nickname }, reply) => {

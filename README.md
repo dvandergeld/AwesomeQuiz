@@ -18,6 +18,12 @@ Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct
 
 > **Belangrijk:** zet `PUBLIC_URL` op het adres waarop telefoons de server kunnen bereiken (bijv. `http://192.168.1.10:3000` of `https://quiz.jouwdomein.nl`). Dat adres staat in de QR-code en de join-link.
 
+### Taal en naam
+
+- **Naam van de app**: aan te passen onder **Instellingen → Algemeen** (standaard *AwesomeQuiz*). De naam verschijnt in het beheer, op het presentatiescherm en op de telefoons.
+- **Taal van het beheer**: Nederlands (standaard) of Engels, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
+- **Taal per quiz**: in de editor onder **Quiz-instellingen → Taal van de quiz**. Het presentatiescherm en de telefoons van de spelers gebruiken dan die taal, los van de taal van het beheer.
+
 ### Configuratie (omgevingsvariabelen)
 
 | Variabele | Standaard | Betekenis |

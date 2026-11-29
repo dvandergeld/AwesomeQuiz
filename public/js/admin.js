@@ -1,9 +1,10 @@
 import {
   h, mount, icon, t, errorText, api, ApiError, applyTheme, setLang, loadPublicSettings, toast, modal,
-  confirmDialog, debounce, brand, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
+  confirmDialog, debounce, brand, tIn, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
 } from './lib.js';
 
 const app = document.getElementById('app');
+const LANG_NAMES = { nl: 'Nederlands', en: 'English' };
 const state = { user: null, settings: null, publicSettings: null, meta: null };
 let cleanup = null; // called when leaving a route
 
@@ -160,7 +161,8 @@ async function renderQuizzes() {
       : h('div.quiz-cover-ph', { style: { background: `linear-gradient(135deg, hsl(${hue} 75% 55%), hsl(${(hue + 50) % 360} 80% 60%))` } },
         h('span', q.title.slice(0, 1).toUpperCase() || '?'));
     return h('article.quiz-card',
-      h('a.quiz-cover', { href: `#/quiz/${q.id}`, 'aria-label': `${t('common.edit')}: ${q.title}` }, cover, h('span.quiz-qcount', t('quizzes.questions', { n: q.questionCount }))),
+      h('a.quiz-cover', { href: `#/quiz/${q.id}`, 'aria-label': `${t('common.edit')}: ${q.title}` }, cover, h('span.quiz-qcount', t('quizzes.questions', { n: q.questionCount })),
+        h('span.quiz-lang', { title: t('editor.language') }, (q.language || state.settings.language).toUpperCase())),
       h('div.quiz-info',
         h('h3', h('a', { href: `#/quiz/${q.id}` }, q.title)),
         h('p.muted.small', t('quizzes.updated', { when: relativeTime(q.updatedAt) }), q.playCount ? ` · ${t('quizzes.played', { n: q.playCount })}` : '', !q.mine ? ` · ${q.ownerName}` : '')),
@@ -257,7 +259,7 @@ async function renderEditor(id) {
   setStatus('saved');
 
   const payload = () => ({
-    title: quiz.title, description: quiz.description, theme: quiz.theme, coverImage: quiz.coverImage,
+    title: quiz.title, description: quiz.description, theme: quiz.theme, language: quiz.language, coverImage: quiz.coverImage,
     questions: quiz.questions.map(({ type, text, image, timeLimit, points, answers }) => ({ type, text, image, timeLimit, points, answers })),
   });
 
@@ -445,7 +447,7 @@ async function renderEditor(id) {
         },
       }, icon('check'));
       const content = q.type === 'truefalse'
-        ? h('span.tf-label', t(i === 0 ? 'q.true' : 'q.false'))
+        ? h('span.tf-label', tIn(quiz.language || state.settings.language, i === 0 ? 'q.true' : 'q.false'))
         : h('input.answer-input', {
           value: a.text, maxlength: state.meta.limits.answer, placeholder: t(i < 2 ? 'editor.answerN' : 'editor.answerOptional', { n: i + 1 }),
           'aria-label': t('editor.answerN', { n: i + 1 }),
@@ -534,6 +536,12 @@ async function renderEditor(id) {
       type: 'button', 'aria-pressed': String((theme || '') === val), dataset: { themeSwatch: val || state.settings.theme },
       onclick: (e) => { theme = val || null; themes.querySelectorAll('.theme-opt').forEach((b) => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); },
     }, h('span.swatch'), h('span', label))));
+    let language = quiz.language;
+    const defaultLang = LANG_NAMES[state.settings.language];
+    const langSeg = h('div.segmented', [['', t('editor.languageDefault', { lang: defaultLang })], ['nl', LANG_NAMES.nl], ['en', LANG_NAMES.en]].map(([val, label]) => h('button', {
+      type: 'button', 'aria-pressed': String((language || '') === val),
+      onclick: (e) => { language = val || null; langSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); },
+    }, label)));
     let cover = quiz.coverImage;
     const coverPrev = h('div.cover-preview');
     const drawCover = () => mount(coverPrev, cover ? [h('img', { src: cover, alt: '' }), h('button.btn.btn-white.btn-sm', { type: 'button', onclick: () => { cover = null; drawCover(); } }, icon('trash'))] : h('span.muted', t('editor.noCover')));
@@ -553,13 +561,14 @@ async function renderEditor(id) {
       wide: true,
       body: h('div',
         h('div.field', h('label', t('editor.description')), desc),
+        h('div.field', h('span.label', icon('globe'), t('editor.language')), langSeg, h('span.hint', t('editor.languageHint'))),
         h('div.field', h('span.label', t('editor.cover')), h('div.cover-row', coverPrev, h('button.btn.btn-ghost', { type: 'button', onclick: () => coverInput.click() }, icon('image'), t('editor.chooseImage')), coverInput)),
         h('div.field', h('span.label', t('editor.theme')), themes)),
       actions: [
         { label: t('common.cancel') },
         {
           label: t('common.save'), variant: 'btn-primary',
-          onClick: () => { quiz.description = desc.value; quiz.theme = theme; quiz.coverImage = cover; changed(); drawCanvas(); },
+          onClick: () => { quiz.description = desc.value; quiz.theme = theme; quiz.language = language; quiz.coverImage = cover; changed(); drawCanvas(); },
         },
       ],
     });
@@ -630,6 +639,9 @@ async function renderSettings() {
       const r = await api('PUT', '/settings', s);
       state.settings = r.settings;
       state.publicSettings = { ...state.publicSettings, appName: r.settings.appName, language: r.settings.language, theme: r.settings.theme };
+      const brandName = document.querySelector('.sidebar-brand .brand-name');
+      if (brandName) brandName.textContent = r.settings.appName;
+      document.title = `${t('nav.admin')} · ${r.settings.appName}`;
       toast(t('settings.saved'), 'success', 1600);
     } catch (e) { handleError(e); }
   }, 500);
@@ -671,7 +683,7 @@ async function renderSettings() {
       h('section.card.settings-card',
         h('h2', icon('globe'), t('settings.general')),
         row(t('settings.appName'), t('settings.appNameHint'), h('input.input.narrow', {
-          value: s.appName, maxlength: 40, disabled: dis, oninput: (e) => set('appName', e.target.value),
+          value: s.appName, maxlength: 40, disabled: dis, placeholder: 'AwesomeQuiz', oninput: (e) => set('appName', e.target.value),
         })),
         row(t('settings.language'), t('settings.languageHint'), seg('language', [['nl', 'Nederlands'], ['en', 'English']]))),
       h('section.card.settings-card',

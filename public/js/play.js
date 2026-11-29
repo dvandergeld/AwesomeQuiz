@@ -1,5 +1,5 @@
 import {
-  h, mount, icon, t, errorText, applyTheme, loadPublicSettings, toast, brand, confetti, ordinal,
+  h, mount, icon, t, errorText, applyTheme, setLang, loadPublicSettings, toast, brand, confetti, ordinal,
   formatNumber, countUp, countdown, ANSWER_STYLES, decorateBackground,
 } from './lib.js';
 
@@ -71,6 +71,7 @@ function renderPin(prefill = '', error = '') {
       pin = value;
       quizTitle = r.quizTitle;
       applyTheme(r.theme);
+      setLang(r.language);
       renderNickname();
     },
   }, input, err, btn);
@@ -120,6 +121,7 @@ function render(v) {
   const prev = lastView;
   lastView = v;
   applyTheme(v.theme);
+  if (v.language) setLang(v.language);
   const key = `${v.state}:${v.question?.index ?? ''}:${v.myAnswer ?? ''}`;
   // Avoid re-rendering (and restarting animations) when nothing relevant changed.
   if (key === renderedKey && v.state !== 'lobby') return;
@@ -320,7 +322,7 @@ async function boot() {
       const qpin = new URLSearchParams(location.search).get('pin');
       if (qpin && /^\d{6}$/.test(qpin) && first) {
         const r = await emit('player:checkPin', { pin: qpin });
-        if (r.ok) { pin = qpin; quizTitle = r.quizTitle; applyTheme(r.theme); renderNickname(); } else renderPin(qpin, errorText(r.error));
+        if (r.ok) { pin = qpin; quizTitle = r.quizTitle; applyTheme(r.theme); setLang(r.language); renderNickname(); } else renderPin(qpin, errorText(r.error));
       } else if (renderedKey !== 'pin') renderPin();
     }
     first = false;

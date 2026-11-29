@@ -56,6 +56,9 @@ export class Game {
       .run(id, quiz.id, quiz.title, hostUserId, now());
   }
 
+  /** Language shown on the presenter screen and phones: quiz override, else app default. */
+  get language() { return this.quiz.language || this.settings.language; }
+
   get question() { return this.quiz.questions[this.qIndex]; }
   get total() { return this.quiz.questions.length; }
   get isLast() { return this.qIndex >= this.total - 1; }
@@ -293,6 +296,8 @@ export class Game {
       pin: this.pin,
       quizTitle: this.quiz.title,
       theme: this.quiz.theme || this.settings.theme,
+      language: this.language,
+      appName: this.settings.appName,
       locked: this.locked,
       total: this.total,
       players: [...this.players.values()].map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar, connected: p.connected })),
@@ -329,6 +334,7 @@ export class Game {
       state: this.state,
       quizTitle: this.quiz.title,
       theme: this.quiz.theme || this.settings.theme,
+      language: this.language,
       me: { id: player.id, nickname: player.nickname, avatar: player.avatar, score: player.score, streak: player.streak },
       remainingMs: this.remaining(),
     };

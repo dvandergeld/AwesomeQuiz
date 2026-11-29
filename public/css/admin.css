@@ -310,3 +310,8 @@
 
 .prop .segmented { flex-wrap: nowrap; }
 .prop .segmented button { padding: .5em .35em; font-size: .88rem; }
+
+.quiz-lang { position: absolute; right: 10px; bottom: 10px; background: rgba(255, 255, 255, .92); color: var(--ink); padding: .2em .6em; border-radius: 99px; font-size: .75rem; font-weight: 900; letter-spacing: .05em; }
+.field .label .icon { color: var(--accent); }
+.field .label { display: flex; align-items: center; gap: 6px; }
+.setting-row input.narrow { width: 280px; }

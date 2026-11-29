@@ -1,5 +1,5 @@
 import {
-  h, mount, icon, t, errorText, applyTheme, loadPublicSettings, toast, brand, confetti, formatNumber,
+  h, mount, icon, t, errorText, applyTheme, setLang, getLang, loadPublicSettings, toast, brand, confetti, formatNumber,
   countUp, countdown, ANSWER_STYLES, decorateBackground, confirmDialog,
 } from './lib.js';
 import { sounds } from './sounds.js';
@@ -339,6 +339,13 @@ async function boot() {
   });
   socket.on('disconnect', () => toast(t('host.disconnected'), 'error'));
   socket.on('host:state', (v) => {
+    // The presentation follows the quiz language (falls back to the app language).
+    if (v.appName) settings.appName = v.appName;
+    if (v.language && v.language !== getLang()) {
+      setLang(v.language);
+      renderedKey = ''; // force a full re-render in the new language
+    }
+    document.title = `${t('host.title')} · ${settings.appName}`;
     if (soundOn !== false && v.sounds === false && !view) { soundOn = false; sounds.setEnabled(false); }
     render(v);
   });
