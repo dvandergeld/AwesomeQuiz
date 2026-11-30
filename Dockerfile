@@ -19,9 +19,7 @@ LABEL org.opencontainers.image.title="AwesomeQuiz" \
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATA_DIR=/data \
-    AQ_VERSION=${VERSION} \
-    AQ_REVISION=${REVISION}
+    DATA_DIR=/data
 
 WORKDIR /app
 
@@ -39,6 +37,10 @@ COPY --from=deps --chown=root:root /app/node_modules ./node_modules
 COPY --chown=root:root package.json ./
 COPY --chown=root:root src ./src
 COPY --chown=root:root public ./public
+
+# The version is stored as a file inside the image, not as an environment variable: tools such as
+# Portainer copy a container's environment when recreating it, which would keep an old version number.
+RUN printf '{"version":"%s","revision":"%s"}\n' "$VERSION" "$REVISION" > /app/build-info.json
 
 USER node
 VOLUME ["/data"]

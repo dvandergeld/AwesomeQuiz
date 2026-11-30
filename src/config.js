@@ -9,9 +9,15 @@ const dataDir = path.resolve(env.DATA_DIR || './data');
 
 // Version: release images get it from the Git tag (Docker build arg), so the version shown in
 // the app always equals the GitHub release and the Docker tag. Local runs use package.json.
-const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'));
-const version = env.AQ_VERSION && env.AQ_VERSION !== 'dev' ? env.AQ_VERSION.replace(/^v/, '') : pkg.version;
-const revision = /^[0-9a-f]{7,40}$/.test(env.AQ_REVISION || '') ? env.AQ_REVISION.slice(0, 7) : null;
+// It is read from a file baked into the image (build-info.json), never from an environment variable:
+// Portainer and similar tools copy a container's environment when recreating it from a newer image.
+const appRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(path.join(appRoot, file), 'utf8')); } catch { return null; } };
+const pkg = readJson('package.json') || {};
+const build = readJson('build-info.json') || {};
+const buildVersion = typeof build.version === 'string' && /^v?\d+\.\d+\.\d+/.test(build.version) ? build.version.replace(/^v/, '') : null;
+const version = buildVersion || (build.version === 'edge' ? 'edge' : null) || pkg.version || '0.0.0';
+const revision = /^[0-9a-f]{7,40}$/.test(build.revision || '') ? build.revision.slice(0, 7) : null;
 
 export const config = {
   version,

@@ -22,11 +22,13 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - name: Build Docker image
-        run: docker build -t awesomequiz:ci .
+        run: docker build --build-arg VERSION=9.9.9 --build-arg REVISION=${{ github.sha }} -t awesomequiz:ci .
       - name: Smoke test the container
         run: |
-          docker run -d --name aq -p 3000:3000 --read-only --tmpfs /tmp -e ADMIN_PASSWORD=ci-password-123 awesomequiz:ci
+          # AQ_VERSION simulates a stale variable copied by Portainer on "recreate"; it must be ignored.
+          docker run -d --name aq -p 3000:3000 --read-only --tmpfs /tmp -e ADMIN_PASSWORD=ci-password-123 -e AQ_VERSION=1.0.0 awesomequiz:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
+          curl -fsS http://localhost:3000/healthz | grep -q '"version":"9.9.9"'
           curl -fsS http://localhost:3000/ | grep -q '<main id="app"'
           docker exec aq sh -c 'whoami | grep -qx node'
           docker exec aq sh -c '! command -v npm'
