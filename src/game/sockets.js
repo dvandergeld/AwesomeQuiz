@@ -48,8 +48,8 @@ export function attachSockets(httpServer) {
   io.on('connection', (socket) => {
     const ip = clientIp(socket);
     const cookies = parseCookies(socket.handshake.headers.cookie);
-    const user = userFromToken(cookies[SESSION_COOKIE]);
-    socket.data.user = user;
+    socket.data.sessionToken = cookies[SESSION_COOKIE];
+    socket.data.user = userFromToken(socket.data.sessionToken);
 
     // Wrap handlers with rate limiting and exception safety.
     const on = (event, handler) => {
@@ -67,6 +67,9 @@ export function attachSockets(httpServer) {
 
     // ---------------- host ----------------
     const hostGame = (gameId) => {
+      // Re-check the session on every host action: logging out, a password change or deleting
+      // the user immediately revokes control over a running presentation.
+      socket.data.user = userFromToken(socket.data.sessionToken);
       if (!socket.data.user) return null;
       const g = getGame(String(gameId || ''));
       if (!g) return null;
@@ -75,6 +78,7 @@ export function attachSockets(httpServer) {
     };
 
     on('host:join', ({ gameId }, reply) => {
+      socket.data.user = userFromToken(socket.data.sessionToken);
       if (!socket.data.user) return reply({ error: 'unauthorized' });
       const g = hostGame(gameId);
       if (!g) return reply({ error: 'game_not_found' });

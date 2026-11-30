@@ -4,7 +4,7 @@ import {
   attemptLogin, createSession, destroySession, destroyUserSessions, hashPassword, verifyPassword,
   requireAuth, requireAdmin, SESSION_COOKIE, sessionCookieOptions, validatePasswordStrength,
 } from '../auth.js';
-import { loginLimiter } from '../security.js';
+import { loginLimiter, uploadLimiter } from '../security.js';
 import { uploadMiddleware, saveImage, sanitizeImageRef } from '../uploads.js';
 import {
   sanitizeQuizInput, quizIssues, loadQuiz, listQuizzes, createQuiz, updateQuiz, deleteQuiz, getQuizRow,
@@ -30,16 +30,16 @@ api.post('/auth/login', loginLimiter, (req, res) => {
   if (typeof username !== 'string' || typeof password !== 'string' || username.length > 64 || password.length > 200) {
     return res.status(400).json({ error: 'invalid_credentials' });
   }
-  const r = attemptLogin(username, password);
+  const r = attemptLogin(username, password, req.ip);
   if (!r.ok) return res.status(r.error === 'account_locked' ? 429 : 401).json({ error: r.error, retryAfter: r.retryAfter });
   const { token, maxAge } = createSession(r.user.id);
-  res.cookie(SESSION_COOKIE, token, sessionCookieOptions(maxAge));
+  res.cookie(SESSION_COOKIE, token, sessionCookieOptions(maxAge, req));
   res.json({ user: publicUser(r.user) });
 });
 
 api.post('/auth/logout', (req, res) => {
   destroySession(req.sessionToken);
-  res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions(undefined, req));
   res.json({ ok: true });
 });
 
@@ -130,7 +130,7 @@ api.delete('/quizzes/:id', (req, res) => {
 });
 
 // ---------- uploads ----------
-api.post('/uploads', (req, res) => {
+api.post('/uploads', uploadLimiter, (req, res) => {
   uploadMiddleware(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'file_too_large' : 'upload_failed' });
     if (!req.file) return res.status(400).json({ error: 'no_file' });

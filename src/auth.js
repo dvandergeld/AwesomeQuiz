@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { db, now } from './db.js';
 import { config } from './config.js';
 
-export const SESSION_COOKIE = config.cookieSecure ? '__Host-aq_session' : 'aq_session';
+export const SESSION_COOKIE = config.cookieSecure === true ? '__Host-aq_session' : 'aq_session';
 
 // ---------- password hashing (scrypt, built into Node) ----------
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -38,24 +38,45 @@ export function validatePasswordStrength(pw) {
 }
 
 // ---------- login with lockout ----------
-const MAX_FAILED = 5;
+// Two layers, so an attacker cannot lock the real user out (denial of service):
+//  1. per account + IP address: 5 failures -> that IP is blocked for that account for 15 minutes;
+//  2. per account (all IPs together): 50 failures -> account locked for 15 minutes, which slows
+//     brute force attempts spread over many IP addresses.
+const MAX_FAILED_PER_IP = 5;
+const MAX_FAILED_GLOBAL = 50;
 const LOCK_MS = 15 * 60 * 1000;
+const ipFailures = new Map(); // `${userId}|${ip}` -> { count, lockedUntil, last }
 
-export function attemptLogin(username, password) {
+setInterval(() => {
+  const t = now();
+  for (const [k, v] of ipFailures) if (v.lockedUntil < t && t - v.last > LOCK_MS) ipFailures.delete(k);
+}, 60 * 1000).unref();
+
+export function attemptLogin(username, password, ip = '') {
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
   if (!user) {
     verifyPassword(String(password || ''), DUMMY_HASH);
     return { ok: false, error: 'invalid_credentials' };
   }
-  if (user.locked_until > now()) {
-    return { ok: false, error: 'account_locked', retryAfter: Math.ceil((user.locked_until - now()) / 1000) };
+  const key = `${user.id}|${ip}`;
+  const entry = ipFailures.get(key);
+  const lockedUntil = Math.max(user.locked_until, entry?.lockedUntil || 0);
+  if (lockedUntil > now()) {
+    return { ok: false, error: 'account_locked', retryAfter: Math.ceil((lockedUntil - now()) / 1000) };
   }
   if (!verifyPassword(String(password || ''), user.password_hash)) {
+    const lockExpired = entry && entry.lockedUntil !== 0 && entry.lockedUntil <= now();
+    const e = !entry || lockExpired ? { count: 0, lockedUntil: 0 } : entry;
+    e.count += 1;
+    e.last = now();
+    if (e.count >= MAX_FAILED_PER_IP) { e.lockedUntil = now() + LOCK_MS; e.count = 0; }
+    ipFailures.set(key, e);
     const failed = user.failed_logins + 1;
-    const lock = failed >= MAX_FAILED ? now() + LOCK_MS : 0;
-    db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(lock ? 0 : failed, lock, user.id);
-    return { ok: false, error: lock ? 'account_locked' : 'invalid_credentials' };
+    const globalLock = failed >= MAX_FAILED_GLOBAL ? now() + LOCK_MS : 0;
+    db.prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?').run(globalLock ? 0 : failed, globalLock, user.id);
+    return { ok: false, error: e.lockedUntil || globalLock ? 'account_locked' : 'invalid_credentials' };
   }
+  ipFailures.delete(key);
   db.prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?').run(user.id);
   return { ok: true, user };
 }
@@ -108,10 +129,10 @@ export function parseCookies(header) {
   return out;
 }
 
-export function sessionCookieOptions(maxAge) {
+export function sessionCookieOptions(maxAge, req) {
   return {
     httpOnly: true,
-    secure: config.cookieSecure,
+    secure: config.cookieSecure === true || (config.cookieSecure === 'auto' && !!req?.secure),
     sameSite: 'strict',
     path: '/',
     ...(maxAge ? { maxAge } : {}),

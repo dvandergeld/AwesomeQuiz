@@ -320,6 +320,8 @@ export const dict = {
     'err.username_taken': 'Deze gebruikersnaam bestaat al',
     'err.cannot_delete_self': 'Je kunt jezelf niet verwijderen',
     'err.server_error': 'Serverfout. Probeer het opnieuw.',
+    'err.bad_request': 'Ongeldig verzoek. Ververs de pagina en probeer het opnieuw.',
+    'err.payload_too_large': 'Dit is te groot om op te slaan.',
   },
 
   en: {
@@ -642,5 +644,7 @@ export const dict = {
     'err.username_taken': 'This username already exists',
     'err.cannot_delete_self': 'You cannot delete yourself',
     'err.server_error': 'Server error. Please try again.',
+    'err.bad_request': 'Invalid request. Refresh the page and try again.',
+    'err.payload_too_large': 'This is too large to save.',
   },
 };

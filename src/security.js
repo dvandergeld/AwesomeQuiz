@@ -28,11 +28,11 @@ export const securityHeaders = helmet({
       baseUri: ["'none'"],
       formAction: ["'self'"],
       frameAncestors: ["'none'"],
-      ...(config.cookieSecure ? { upgradeInsecureRequests: [] } : {}),
+      ...(config.cookieSecure === true ? { upgradeInsecureRequests: [] } : {}),
     },
   },
   crossOriginEmbedderPolicy: false,
-  strictTransportSecurity: config.cookieSecure ? { maxAge: 15552000, includeSubDomains: true } : false,
+  strictTransportSecurity: config.cookieSecure === true ? { maxAge: 15552000, includeSubDomains: true } : false,
   referrerPolicy: { policy: 'same-origin' },
 });
 
@@ -48,6 +48,14 @@ export function csrfGuard(req, res, next) {
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'rate_limited' },
+});
+
+export const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 60,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'rate_limited' },

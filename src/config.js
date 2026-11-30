@@ -15,8 +15,11 @@ export const config = {
   publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
   // Number of reverse proxy hops to trust (for correct client IPs / secure cookies)
   trustProxy: env.TRUST_PROXY ? (isNaN(Number(env.TRUST_PROXY)) ? env.TRUST_PROXY : Number(env.TRUST_PROXY)) : false,
-  // Set to true when served over HTTPS (default: true in production)
-  cookieSecure: bool(env.COOKIE_SECURE, env.NODE_ENV === 'production'),
+  // Session cookie 'Secure' flag:
+  //   'auto' (default) - Secure when the request arrived over HTTPS (behind a proxy: set TRUST_PROXY)
+  //   true             - always Secure + __Host- cookie prefix + HSTS (HTTPS-only deployments)
+  //   false            - never Secure (plain HTTP on a local network)
+  cookieSecure: ['', 'auto', undefined].includes(env.COOKIE_SECURE?.toLowerCase()) ? 'auto' : bool(env.COOKIE_SECURE, false),
   sessionTtlHours: Number(env.SESSION_TTL_HOURS || 12),
   initialAdmin: {
     username: env.ADMIN_USERNAME || 'admin',

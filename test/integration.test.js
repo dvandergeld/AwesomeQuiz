@@ -16,7 +16,7 @@ let cookie = '';
 before(async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aq-int-'));
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'integration-pass-1', NODE_ENV: 'test' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, ADMIN_PASSWORD: 'integration-pass-1', NODE_ENV: 'test', TRUST_PROXY: '1' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 50; i++) {
@@ -185,6 +185,36 @@ test('intermission slides in the game flow', async () => {
   assert.deepEqual([fin.correctCount, fin.total], [1, 2]);
   await call(host, 'host:end');
   [host, p].forEach((x) => x.close());
+});
+
+test('security: failed logins from one IP do not lock the real user out', async () => {
+  await api('POST', '/users', { username: 'victim', password: 'victim-password-1', role: 'host' });
+  const attacker = { 'X-Forwarded-For': '203.0.113.66' };
+  for (let i = 0; i < 5; i++) await api('POST', '/auth/login', { username: 'victim', password: 'guess' }, attacker);
+  const blocked = await api('POST', '/auth/login', { username: 'victim', password: 'victim-password-1' }, attacker);
+  assert.equal(blocked.body.error, 'account_locked'); // the attacking IP is blocked, even with the right password
+  const real = await api('POST', '/auth/login', { username: 'victim', password: 'victim-password-1' }, { 'X-Forwarded-For': '198.51.100.7' });
+  assert.equal(real.status, 200); // ...but the real user can still log in
+});
+
+test('security: malformed and oversized requests get clean 4xx errors', async () => {
+  const bad = await fetch(`${BASE}/api/quizzes`, { method: 'POST', headers: { ...H, cookie }, body: '{bad json' });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await bad.json(), { error: 'bad_request' });
+  const big = await fetch(`${BASE}/api/quizzes`, { method: 'POST', headers: { ...H, cookie }, body: JSON.stringify({ title: 'a'.repeat(400000) }) });
+  assert.equal(big.status, 413);
+});
+
+test('security: logging out revokes control over a running presentation', async () => {
+  const login = await api('POST', '/auth/login', { username: 'admin', password: 'integration-pass-1' }, { 'X-Forwarded-For': '198.51.100.8' });
+  const c2 = login.res.headers.get('set-cookie').split(';')[0];
+  const { body } = await api('POST', '/quizzes', { title: 'Revoke', questions: [{ type: 'truefalse', text: 'Q', answers: [{ correct: true }, {}] }] }, { cookie: c2 });
+  const { gameId } = (await api('POST', '/games', { quizId: body.quiz.id }, { cookie: c2 })).body;
+  const host = connect({ cookie: c2 });
+  assert.ok((await call(host, 'host:join', { gameId })).ok);
+  await api('POST', '/auth/logout', null, { cookie: c2 });
+  assert.equal((await call(host, 'host:lock', { locked: true })).error, 'game_not_found');
+  host.close();
 });
 
 test('incomplete quiz cannot be started', async () => {

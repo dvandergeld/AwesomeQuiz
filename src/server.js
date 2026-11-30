@@ -42,6 +42,11 @@ app.get('/host/:gameId', page('host.html'));
 app.use((_req, res) => res.status(404).sendFile(path.join(pub, '404.html')));
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
+  // Client errors (malformed JSON, body too large, ...) get a clean 4xx without internals.
+  const status = Number(err.status || err.statusCode);
+  if (status >= 400 && status < 500) {
+    return res.status(status).json({ error: status === 413 ? 'payload_too_large' : 'bad_request' });
+  }
   console.error(err);
   res.status(500).json({ error: 'server_error' });
 });

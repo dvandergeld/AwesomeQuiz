@@ -6,3 +6,4 @@ data
 test
 Dockerfile
 docker-compose.yml
+.github

@@ -12,8 +12,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       # Address phones use to reach the app (QR code + join link), e.g. https://quiz.example.com
       PUBLIC_URL: ${PUBLIC_URL:-}
-      # Set to true when the app is served over HTTPS (strongly recommended).
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # auto: secure cookies when accessed over HTTPS. true: HTTPS only (+ HSTS). false: never.
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
       # Set to 1 when running behind a reverse proxy (Traefik, Caddy, nginx).
       TRUST_PROXY: ${TRUST_PROXY:-}
       MAX_PLAYERS: ${MAX_PLAYERS:-200}

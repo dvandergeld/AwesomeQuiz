@@ -44,7 +44,7 @@ Via **Vraag toevoegen → Tussenscherm** (of het vraagtype rechts in de editor) 
 | `ADMIN_USERNAME` | `admin` | Eerste beheerder (alleen bij de allereerste start) |
 | `ADMIN_PASSWORD` | *(willekeurig, staat in de logs)* | Minimaal 10 tekens |
 | `PUBLIC_URL` | *(adres van de request)* | Basis-URL voor QR-code en join-link |
-| `COOKIE_SECURE` | `false` in compose | Zet op `true` achter HTTPS (aanbevolen) |
+| `COOKIE_SECURE` | `auto` | `auto`: beveiligde cookie zodra de app via HTTPS wordt geopend. `true`: alleen HTTPS (plus HSTS), aanbevolen voor gebruik via internet. `false`: nooit. |
 | `TRUST_PROXY` | – | Zet op `1` achter een reverse proxy (Caddy, Traefik, nginx) |
 | `MAX_PLAYERS` | `200` | Maximaal aantal spelers per spel |
 | `MAX_UPLOAD_MB` | `5` | Maximale grootte van afbeeldingen |
@@ -63,6 +63,29 @@ quiz.jouwdomein.nl {
 ```
 
 Zet daarna `COOKIE_SECURE=true`, `TRUST_PROXY=1` en `PUBLIC_URL=https://quiz.jouwdomein.nl`.
+
+## Publiceren op Docker Hub
+
+De workflow `.github/workflows/docker-publish.yml` bouwt de image voor `linux/amd64` en `linux/arm64`, pusht hem naar Docker Hub en werkt daar de beschrijving bij (uit `DOCKERHUB.md`).
+
+Eenmalig instellen in GitHub onder **Settings → Secrets and variables → Actions**:
+
+| Soort | Naam | Waarde |
+|---|---|---|
+| Variable | `DOCKERHUB_IMAGE` | bijv. `jouwnaam/awesomequiz` |
+| Secret | `DOCKERHUB_USERNAME` | je Docker Hub-gebruikersnaam |
+| Secret | `DOCKERHUB_TOKEN` | een Docker Hub *personal access token* met scope **Read, Write, Delete** |
+
+Een release maak je door een versietag te pushen:
+
+```bash
+git tag v1.0.0
+```
+```bash
+git push origin v1.0.0
+```
+
+Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
 
 ## Lokaal ontwikkelen
 
@@ -96,7 +119,8 @@ npm test
 
 ## Beveiliging
 
-- Wachtwoorden worden gehasht met **scrypt**. Na 5 mislukte pogingen wordt een account 15 minuten geblokkeerd, en er is een rate limit op het inloggen.
+- Wachtwoorden worden gehasht met **scrypt**. Na 5 mislukte pogingen vanaf hetzelfde IP-adres wordt dat IP-adres 15 minuten voor dat account geblokkeerd. Een aanvaller kan de echte gebruiker zo niet buitensluiten. Bij 50 mislukte pogingen in totaal (vanaf alle adressen samen) gaat het account 15 minuten op slot. Daarnaast is er een rate limit op inloggen, uploads en de API.
+- Een geopend presentatiescherm verliest direct de bediening als je uitlogt, je wachtwoord wijzigt of de gebruiker wordt verwijderd.
 - Sessies zijn willekeurige tokens; in de database staat alleen de hash. De cookie is `HttpOnly` en `SameSite=Strict`, en `Secure` + `__Host-`-prefix via HTTPS. Bij een wachtwoordwijziging worden andere sessies uitgelogd.
 - **CSRF-bescherming**: same-origin-controle plus een verplichte custom header op alle wijzigende API-calls
 - **Strikte Content-Security-Policy** zonder inline scripts. Alle gebruikersinvoer wordt als tekst gerenderd (nooit via `innerHTML`), dus geen XSS via bijnamen of quizteksten.

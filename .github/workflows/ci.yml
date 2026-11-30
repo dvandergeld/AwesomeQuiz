@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - name: Build Docker image
+        run: docker build -t awesomequiz:ci .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name aq -p 3000:3000 --read-only --tmpfs /tmp -e ADMIN_PASSWORD=ci-password-123 awesomequiz:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
+          curl -fsS http://localhost:3000/ | grep -q '<main id="app"'
+          docker exec aq sh -c 'whoami | grep -qx node'
+          docker exec aq sh -c '! command -v npm'
+          docker logs aq
