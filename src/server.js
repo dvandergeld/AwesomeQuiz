@@ -5,7 +5,7 @@ import express from 'express';
 import { config } from './config.js';
 import './db.js';
 import { ensureInitialAdmin, loadUser, purgeExpiredSessions } from './auth.js';
-import { securityHeaders, csrfGuard, apiLimiter, proxyHint } from './security.js';
+import { securityHeaders, csrfGuard, apiLimiter, proxyHint, insecureHint } from './security.js';
 import { api } from './routes/api.js';
 import { serveUploads } from './uploads.js';
 import { attachSockets } from './game/sockets.js';
@@ -21,8 +21,9 @@ app.disable('x-powered-by');
 app.set('trust proxy', config.trustProxy);
 app.use(securityHeaders);
 app.use(proxyHint);
+app.use(insecureHint);
 
-app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, version: config.version }));
 
 app.use('/api', apiLimiter, csrfGuard, loadUser, api);
 app.get('/uploads/:name', serveUploads);
@@ -59,7 +60,7 @@ setInterval(sweepGames, 60 * 1000).unref();
 setInterval(purgeExpiredSessions, 60 * 60 * 1000).unref();
 
 server.listen(config.port, config.host, () => {
-  console.log(`[awesomequiz] listening on http://${config.host}:${config.port}`);
+  console.log(`[awesomequiz] v${config.version}${config.revision ? ` (${config.revision})` : ''} listening on http://${config.host}:${config.port}`);
   if (!config.publicUrl) console.log('[awesomequiz] Tip: set PUBLIC_URL so QR codes point to an address phones can reach.');
 });
 

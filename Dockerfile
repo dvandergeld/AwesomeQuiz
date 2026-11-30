@@ -19,7 +19,9 @@ LABEL org.opencontainers.image.title="AwesomeQuiz" \
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    AQ_VERSION=${VERSION} \
+    AQ_REVISION=${REVISION}
 
 WORKDIR /app
 

@@ -101,9 +101,9 @@ export const ANSWER_STYLES = [
 ];
 
 // ---------- i18n ----------
-let lang = 'nl';
+let lang = 'en';
 export function setLang(l) {
-  lang = dict[l] ? l : 'nl';
+  lang = dict[l] ? l : 'en';
   document.documentElement.lang = lang;
 }
 export function getLang() { return lang; }
@@ -160,9 +160,9 @@ export async function loadPublicSettings() {
     setBranding(s);
     return s;
   } catch {
-    setLang('nl');
+    setLang('en');
     applyTheme('aurora');
-    return { appName: 'AwesomeQuiz', language: 'nl', theme: 'aurora' };
+    return { appName: 'AwesomeQuiz', language: 'en', theme: 'aurora' };
   }
 }
 

@@ -119,7 +119,7 @@ export function tx(fn) {
 // ---------- settings ----------
 export const DEFAULT_SETTINGS = {
   appName: 'AwesomeQuiz',
-  language: 'nl',
+  language: 'en', // English by default; switch to Dutch under Settings
   theme: 'aurora',
   defaultTimeLimit: 20,
   showLeaderboardEvery: 1, // 0 = never (only at end)
@@ -130,7 +130,7 @@ export const DEFAULT_SETTINGS = {
   showAppName: true, // show the app name next to a custom logo
 };
 
-export const THEMES = ['aurora', 'ocean', 'sunset', 'forest', 'midnight'];
+export const THEMES = ['aurora', 'ocean', 'sunset', 'forest', 'midnight', 'bee'];
 export const LANGUAGES = ['nl', 'en'];
 
 export function getSettings() {

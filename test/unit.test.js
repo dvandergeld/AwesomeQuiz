@@ -84,3 +84,9 @@ test('intermission slides', () => {
   const onlySlides = sanitizeQuizInput({ title: 'T', questions: [{ type: 'slide', text: 'Hallo' }] });
   assert.deepEqual(quizIssues(onlySlides).map((i) => i.code), ['no_questions']);
 });
+
+test('default settings: English and the yellow/black theme is available', async () => {
+  const { DEFAULT_SETTINGS, THEMES } = await import('../src/db.js');
+  assert.equal(DEFAULT_SETTINGS.language, 'en');
+  assert.ok(THEMES.includes('bee'));
+});

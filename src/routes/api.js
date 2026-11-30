@@ -78,7 +78,10 @@ api.use(requireAuth);
 
 // ---------- meta ----------
 api.get('/meta', (_req, res) => {
-  res.json({ timeLimits: TIME_LIMITS, limits: LIMITS, themes: THEMES, languages: LANGUAGES, publicUrl: config.publicUrl });
+  res.json({
+    timeLimits: TIME_LIMITS, limits: LIMITS, themes: THEMES, languages: LANGUAGES, publicUrl: config.publicUrl,
+    version: config.version, revision: config.revision,
+  });
 });
 
 // ---------- quizzes ----------

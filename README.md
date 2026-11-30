@@ -21,7 +21,7 @@ Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct
 ### Taal en naam
 
 - **Naam van de app**: aan te passen onder **Instellingen → Algemeen** (standaard *AwesomeQuiz*). De naam verschijnt in het beheer, op het presentatiescherm en op de telefoons.
-- **Taal van het beheer**: Nederlands (standaard) of Engels, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
+- **Taal van het beheer**: Engels (standaard) of Nederlands, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
 - **Taal per quiz**: in de editor onder **Quiz-instellingen → Taal van de quiz**. Het presentatiescherm en de telefoons van de spelers gebruiken dan die taal, los van de taal van het beheer.
 
 ### Eigen logo
@@ -64,7 +64,7 @@ quiz.jouwdomein.nl {
 
 Zet daarna **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.jouwdomein.nl`** en `COOKIE_SECURE=true`. Achter een proxy zijn `TRUST_PROXY` en `PUBLIC_URL` allebei nodig. Zonder deze twee weigert de app de realtime verbinding van de browser: het adres dat de app ziet wijkt dan af van het adres in de adresbalk. De pagina toont dan "Geen verbinding" en de serverlogs zeggen precies wat je moet instellen.
 
-Gebruik je nginx, geef dan de host en WebSockets door:
+WebSockets zijn aanbevolen maar niet verplicht: zonder WebSocket-ondersteuning valt de app automatisch terug op gewone HTTP-verzoeken (long-polling). Gebruik je nginx, geef dan de host en WebSockets door:
 
 ```nginx
 location / {
@@ -100,7 +100,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
+Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. De GitHub-tag is de enige bron voor het versienummer: release `v1.1.0` levert Docker-tag `1.1.0` op, en de app toont dan onder **Instellingen → Over deze app** ook *v1.1.0*. Je hoeft nergens anders een versienummer aan te passen. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
 
 ## Lokaal ontwikkelen
 

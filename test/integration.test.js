@@ -217,6 +217,22 @@ test('security: logging out revokes control over a running presentation', async 
   host.close();
 });
 
+test('version is reported', async () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal((await (await fetch(`${BASE}/healthz`)).json()).version, pkg.version);
+  assert.equal((await api('GET', '/meta')).body.version, pkg.version);
+});
+
+test('players can join over HTTP long-polling (proxies without WebSocket support)', async () => {
+  const { body } = await api('POST', '/quizzes', { title: 'Polling', questions: [{ type: 'truefalse', text: 'Q', answers: [{ correct: true }, {}] }] });
+  const { pin } = (await api('POST', '/games', { quizId: body.quiz.id })).body;
+  const p = ioClient(BASE, { transports: ['polling'], reconnection: false });
+  const r = await new Promise((resolve) => p.emit('player:join', { pin, nickname: 'Poll' }, resolve));
+  assert.ok(r.ok);
+  assert.equal(p.io.engine.transport.name, 'polling');
+  p.close();
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });

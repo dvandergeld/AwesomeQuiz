@@ -31,6 +31,17 @@ function warnOriginMismatch(url, req) {
   ].join('\n'));
 }
 
+let warnedInsecure = false;
+/** Warn once when COOKIE_SECURE=true but the app is reached over plain HTTP (login would not stick). */
+export function insecureHint(req, _res, next) {
+  if (!warnedInsecure && config.cookieSecure === true && !req.secure) {
+    warnedInsecure = true;
+    console.warn('[awesomequiz] COOKIE_SECURE=true, but a request arrived over plain HTTP. Browsers will not keep the login cookie.\n'
+      + '[awesomequiz] Serve the app over HTTPS (behind a proxy: set TRUST_PROXY=1 and forward X-Forwarded-Proto), or use COOKIE_SECURE=auto.');
+  }
+  next();
+}
+
 let warnedProxy = false;
 /** Warn once when requests arrive through a reverse proxy while TRUST_PROXY is not set. */
 export function proxyHint(req, _res, next) {
@@ -57,7 +68,6 @@ export const securityHeaders = helmet({
       baseUri: ["'none'"],
       formAction: ["'self'"],
       frameAncestors: ["'none'"],
-      ...(config.cookieSecure === true ? { upgradeInsecureRequests: [] } : {}),
     },
   },
   crossOriginEmbedderPolicy: false,

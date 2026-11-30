@@ -821,7 +821,11 @@ async function renderSettings() {
         h('div.field', h('label', t('settings.currentPw')), cur),
         h('div.field', h('label', t('settings.newPw')), nw, h('span.hint', t('settings.pwHint'))),
         h('div.field', h('label', t('settings.repeatPw')), nw2),
-        h('button.btn.btn-primary', { type: 'submit' }, t('settings.changePassword'))))));
+        h('button.btn.btn-primary', { type: 'submit' }, t('settings.changePassword')))),
+      h('section.card.settings-card.about-card',
+        h('h2', icon('sparkle'), t('settings.about')),
+        row(t('settings.version'), t('settings.versionHint'),
+          h('span.version-pill', `v${state.meta.version}`, state.meta.revision ? h('span.version-rev', state.meta.revision) : null)))));
 }
 
 /** Custom logo: upload, restore the built-in logo, and whether the app name stays next to it. */

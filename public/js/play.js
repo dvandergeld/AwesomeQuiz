@@ -314,7 +314,9 @@ async function boot() {
   mount(app, h('div.screen.center', h('div.spinner')));
 
   // eslint-disable-next-line no-undef
-  socket = io({ transports: ['websocket', 'polling'] });
+  // Default transports: HTTP long-polling first (works through any proxy), upgraded to
+  // WebSocket automatically when the network allows it.
+  socket = io();
   const banner = connectionBanner();
   banner.hidden = true;
 

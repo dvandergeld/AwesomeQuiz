@@ -352,7 +352,9 @@ async function boot() {
   mount(app, h('div.ended', h('div.spinner')));
 
   // eslint-disable-next-line no-undef
-  socket = io({ transports: ['websocket', 'polling'] });
+  // Default transports: HTTP long-polling first (works through any proxy), upgraded to
+  // WebSocket automatically when the network allows it.
+  socket = io();
   socket.on('connect', async () => {
     const r = await emit('host:join', { gameId });
     if (r.error === 'unauthorized') { location.href = `/admin#/login?next=${encodeURIComponent(location.pathname)}`; return; }

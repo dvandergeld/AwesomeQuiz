@@ -5,7 +5,7 @@
 - 🎤 **Presenter mode**: a welcome screen with a big game PIN and QR code, countdowns, live answer counts, answer distribution, scoreboards and a podium with confetti
 - 📱 **Play on any phone**: scan the QR code or enter the 6-digit PIN. Nothing to install. Faster correct answers score more points.
 - 🛠️ **Quiz editor**: multiple choice and true/false questions, images, time limits, double points, and intermission screens to announce rounds. Changes save automatically.
-- 🎨 **Make it yours**: your own logo and app name, 5 colour themes, Dutch and English (per quiz), and optionally the quiz master's name and photo on the welcome screen
+- 🎨 **Make it yours**: your own logo and app name, 6 colour themes (including yellow/black), English and Dutch (per quiz), and optionally the quiz master's name and photo on the welcome screen
 - 👥 **Multiple quiz masters** with their own quizzes, an admin role, and a history of results
 - 🔒 **Secure by default**: hardened, non-root, read-only container. Details are under *Security* below.
 
@@ -96,7 +96,7 @@ quiz.example.com {
 
 Then set **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.example.com`** and `COOKIE_SECURE=true`. Both `TRUST_PROXY` and `PUBLIC_URL` are needed behind a proxy: without them the app refuses the browser's realtime connection, because the address it sees differs from the one in the browser.
 
-An nginx example (WebSocket support included):
+WebSockets are recommended but not required: without WebSocket support the app falls back to HTTP long-polling automatically. An nginx example (WebSocket support included):
 
 ```nginx
 location / {
@@ -119,7 +119,7 @@ location / {
 | The log says *Requests arrive through a reverse proxy … TRUST_PROXY is not set* | Set `TRUST_PROXY=1`. |
 | Login fails with "Security check failed" | Same cause as the first row: set `PUBLIC_URL` and `TRUST_PROXY=1`. |
 | Phones can't open the QR code link | `PUBLIC_URL` is missing or points to `localhost`. Set it to an address the phones can reach. |
-| Login works but you are logged out immediately | `COOKIE_SECURE=true` while the site is served over plain HTTP. Use `auto` or serve over HTTPS. |
+| Login works but you are logged out immediately, and the log says *COOKIE_SECURE=true, but a request arrived over plain HTTP* | The site is served over plain HTTP. Use `COOKIE_SECURE=auto` or serve over HTTPS. Behind an HTTPS proxy, set `TRUST_PROXY=1` and forward `X-Forwarded-Proto`. |
 
 ## Security
 
@@ -143,6 +143,10 @@ location / {
   - Players never receive the correct answer before the reveal, and each player can answer only once per question.
   - PIN guessing is rate-limited, and a PIN stops working when its game ends.
 - **Access control:** quiz masters only see and present their own quizzes. Administrators manage users and global settings.
+
+## Versions
+
+The version shown in the app (**Settings → About this app**) always equals the image tag and the GitHub release.
 
 ## Tags
 
