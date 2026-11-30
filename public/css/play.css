@@ -20,11 +20,11 @@
 .input-wrap { position: relative; }
 .input-wrap .counter { position: absolute; right: 12px; bottom: 8px; font-size: .75rem; font-weight: 800; color: var(--ink-3); }
 .form-error { color: var(--bad); font-weight: 800; min-height: 1.2em; text-align: center; font-size: .95rem; }
-.btn-dark { --b: var(--ink); --b-dark: #000; }
+.btn-dark { --b: var(--ink); --b-dark: #000; --b-ink: #fff; }
 .join-foot { font-size: .9rem; opacity: .85; text-align: center; }
 .join-foot a { color: #fff; }
 .link-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--ink-3); font-weight: 800; cursor: pointer; padding: 6px; }
-.link-btn.light { color: rgba(255, 255, 255, .8); }
+.link-btn.light { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .shake { animation: shake .4s; }
 
 /* ---- lobby ---- */
@@ -90,7 +90,7 @@
 .locked-tile .icon { width: 72px; height: 72px; }
 
 /* ---- result ---- */
-body.flash-good { background: linear-gradient(160deg, #19b34f, #0f8a3c); }
+body.flash-good { background: linear-gradient(160deg, #16a34a, #0f7a35); }
 body.flash-bad { background: linear-gradient(160deg, #e5484d, #b4232a); }
 body.flash-good .bg-shapes, body.flash-bad .bg-shapes { opacity: .6; }
 .result-icon { width: 120px; height: 120px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
