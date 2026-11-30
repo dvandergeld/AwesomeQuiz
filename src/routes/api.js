@@ -21,7 +21,7 @@ const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.disp
 // ---------- public ----------
 api.get('/public/settings', (_req, res) => {
   const s = getSettings();
-  res.json({ appName: s.appName, language: s.language, theme: s.theme });
+  res.json({ appName: s.appName, language: s.language, theme: s.theme, logo: s.logo, showAppName: s.showAppName });
 });
 
 // ---------- auth ----------
@@ -185,7 +185,13 @@ api.put('/settings', requireAdmin, (req, res) => {
   if (THEMES.includes(b.theme)) out.theme = b.theme;
   if (TIME_LIMITS.includes(Number(b.defaultTimeLimit))) out.defaultTimeLimit = Number(b.defaultTimeLimit);
   if ([0, 1, 2, 3, 5].includes(Number(b.showLeaderboardEvery))) out.showLeaderboardEvery = Number(b.showLeaderboardEvery);
-  for (const k of ['streakBonus', 'autoAdvanceWhenAllAnswered', 'sounds']) if (typeof b[k] === 'boolean') out[k] = b[k];
+  for (const k of ['streakBonus', 'autoAdvanceWhenAllAnswered', 'sounds', 'showAppName']) if (typeof b[k] === 'boolean') out[k] = b[k];
+  if ('logo' in b) {
+    // Only images uploaded to this server; null restores the built-in logo.
+    const logo = b.logo === null ? null : sanitizeImageRef(b.logo);
+    if (b.logo !== null && !logo) return res.status(400).json({ error: 'unsupported_image' });
+    out.logo = logo;
+  }
   res.json({ settings: saveSettings(out) });
 });
 

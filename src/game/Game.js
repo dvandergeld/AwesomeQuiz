@@ -60,9 +60,14 @@ export class Game {
   /** Language shown on the presenter screen and phones: quiz override, else app default. */
   get language() { return this.quiz.language || this.settings.language; }
 
+  /** Current item: a question or an intermission slide. */
   get question() { return this.quiz.questions[this.qIndex]; }
-  get total() { return this.quiz.questions.length; }
-  get isLast() { return this.qIndex >= this.total - 1; }
+  /** Number of real questions (intermission slides are not counted). */
+  get total() { return this.quiz.questions.filter((q) => q.type !== 'slide').length; }
+  /** True when the current item is the last item of the quiz. */
+  get isLast() { return this.qIndex >= this.quiz.questions.length - 1; }
+  /** 1-based number of the current question as players see it ("question 3 of 10"). */
+  get questionNumber() { return this.quiz.questions.slice(0, this.qIndex + 1).filter((q) => q.type !== 'slide').length; }
 
   touch() { this.lastActivity = now(); }
 
@@ -155,7 +160,7 @@ export class Game {
     switch (this.state) {
       case 'lobby':
         if (this.players.size === 0) return { error: 'no_players' };
-        return this.startQuestion(0);
+        return this.startItem(0);
       case 'intro':
         return this.openAnswers();
       case 'question':
@@ -163,20 +168,32 @@ export class Game {
       case 'reveal': {
         const every = Number(this.settings.showLeaderboardEvery) || 0;
         if (this.isLast) return this.podium();
-        if (every > 0 && (this.qIndex + 1) % every === 0) return this.leaderboard();
-        return this.startQuestion(this.qIndex + 1);
+        if (every > 0 && this.questionNumber % every === 0) return this.leaderboard();
+        return this.startItem(this.qIndex + 1);
       }
       case 'leaderboard':
-        return this.isLast ? this.podium() : this.startQuestion(this.qIndex + 1);
+      case 'slide':
+        return this.isLast ? this.podium() : this.startItem(this.qIndex + 1);
       default:
         return { error: 'invalid_state' };
     }
   }
 
-  startQuestion(index) {
-    // Rank movement only makes sense once scores exist.
-    this.prevRanks = index === 0 ? new Map() : new Map(this.ranking().map((p, i) => [p.id, i + 1]));
+  startItem(index) {
+    if (this.quiz.questions[index]?.type !== 'slide') return this.startQuestion(index);
+    // Intermission slide: stays on screen until the quiz master continues.
+    this.clearTimer();
     this.qIndex = index;
+    this.phaseEndsAt = 0;
+    this.state = 'slide';
+    this.broadcast();
+    return { ok: true };
+  }
+
+  startQuestion(index) {
+    this.qIndex = index;
+    // Rank movement only makes sense once scores exist.
+    this.prevRanks = this.questionNumber === 1 ? new Map() : new Map(this.ranking().map((p, i) => [p.id, i + 1]));
     this.answers.clear();
     for (const p of this.players.values()) p.last = null;
     this.state = 'intro';
@@ -278,7 +295,7 @@ export class Game {
     const q = this.question;
     if (!q) return null;
     return {
-      index: this.qIndex,
+      index: this.questionNumber - 1,
       total: this.total,
       type: q.type,
       text: q.text,
@@ -288,6 +305,11 @@ export class Game {
       answerCount: q.answers.length,
       answers: includeAnswers ? q.answers.map((a) => ({ text: a.text, empty: q.type === 'choice' && !a.text.trim() })) : null,
     };
+  }
+
+  slideView() {
+    const q = this.question;
+    return { pos: this.qIndex, title: q.text, body: q.body || '', image: q.image, isLast: this.isLast };
   }
 
   hostView() {
@@ -311,6 +333,7 @@ export class Game {
       // Optional per quiz: introduce the quiz master on the welcome screen.
       base.quizmaster = this.quiz.showHost && this.host ? this.host : null;
     }
+    if (this.state === 'slide') base.slide = this.slideView();
     if (['intro', 'question', 'reveal'].includes(this.state)) {
       base.question = this.publicQuestion(this.state !== 'intro');
       base.answeredCount = this.answers.size;
@@ -341,6 +364,7 @@ export class Game {
       me: { id: player.id, nickname: player.nickname, avatar: player.avatar, score: player.score, streak: player.streak },
       remainingMs: this.remaining(),
     };
+    if (this.state === 'slide') v.slide = this.slideView();
     if (this.state === 'intro' || this.state === 'question') {
       v.question = this.publicQuestion(this.state === 'question');
       const a = this.answers.get(player.id);

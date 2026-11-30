@@ -303,3 +303,7 @@ a { color: var(--accent); font-weight: 700; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .bg-shapes { display: none; }
 }
+
+/* custom logo: shown on a white tile so any logo stays legible on every theme */
+.brand-logo { flex: none; height: 36px; max-width: 180px; display: inline-flex; align-items: center; background: #fff; border-radius: 11px; padding: 4px 8px; box-shadow: var(--shadow-s); }
+.brand-logo img { height: 100%; width: auto; max-width: 100%; object-fit: contain; }

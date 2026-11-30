@@ -190,3 +190,20 @@
 .qm-text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
 .qm-text span { font-weight: 800; opacity: .8; font-size: .8em; text-transform: uppercase; letter-spacing: .08em; }
 .qm-text strong { font-size: 1.3em; font-weight: 1000; }
+
+/* ---- intermission slide ---- */
+.slide-screen { align-items: stretch; }
+.slide-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 4vw; padding: 2vh 6vw; }
+.slide-text { display: flex; flex-direction: column; align-items: center; gap: 3vh; text-align: center; max-width: 70vw; }
+.slide-title { font-size: clamp(40px, 6.4vw, 130px); line-height: 1.05; text-shadow: 0 5px 0 rgba(0, 0, 0, .15); overflow-wrap: anywhere; }
+.slide-text-body { font-size: clamp(18px, 2.2vw, 42px); font-weight: 700; opacity: .95; white-space: pre-line; max-width: 40ch; }
+.slide-media { flex: 1 1 50%; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.slide-media img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: clamp(14px, 1.6vw, 28px); box-shadow: var(--shadow-l); }
+.slide-stage.with-image .slide-text { flex: 1 1 50%; align-items: flex-start; text-align: left; }
+.slide-stage.with-image .slide-title { font-size: clamp(32px, 4.6vw, 96px); }
+@media (max-width: 800px) {
+  .slide-stage.with-image { flex-direction: column; }
+  .slide-stage.with-image .slide-text { align-items: center; text-align: center; }
+}
+.slide-screen .lb-actions { display: flex; justify-content: center; }
+.slide-media img { width: 100%; height: auto; max-height: 100%; }

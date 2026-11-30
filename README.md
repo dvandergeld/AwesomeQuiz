@@ -24,6 +24,14 @@ Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct
 - **Taal van het beheer**: Nederlands (standaard) of Engels, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
 - **Taal per quiz**: in de editor onder **Quiz-instellingen → Taal van de quiz**. Het presentatiescherm en de telefoons van de spelers gebruiken dan die taal, los van de taal van het beheer.
 
+### Eigen logo
+
+Onder **Instellingen → Uiterlijk → Logo** upload je een eigen logo (PNG, JPG, GIF of WebP, max 5 MB; een PNG met transparante achtergrond werkt het best). Het logo vervangt het standaardlogo in het beheer, op het presentatiescherm, op de telefoons en in het browsertabblad. Je kiest zelf of de app-naam ernaast blijft staan, en met **Standaardlogo herstellen** ga je terug naar het standaardlogo.
+
+### Tussenschermen
+
+Via **Vraag toevoegen → Tussenscherm** (of het vraagtype rechts in de editor) voeg je tussen de vragen een scherm toe met een titel en optioneel tekst en een afbeelding. Handig om een ronde of onderwerp aan te kondigen. Een tussenscherm blijft staan tot je op *Volgende* klikt, het telt niet mee in de vraagnummering ("Vraag 3 van 10") en het levert geen punten op. De spelers zien de titel ook op hun telefoon.
+
 ### Profielfoto en quizmaster op het welkomstscherm
 
 - Iedere beheerder of quizmaster kan onder **Instellingen → Mijn account** een profielfoto uploaden. De foto wordt in de browser vierkant bijgesneden en verkleind (512×512); daarbij worden ook metadata zoals de GPS-locatie verwijderd.

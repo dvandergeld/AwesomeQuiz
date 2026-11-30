@@ -66,3 +66,21 @@ test('password hashing', () => {
   assert.ok(!verifyPassword('wrong', h));
   assert.ok(!verifyPassword('x', 'garbage'));
 });
+
+test('intermission slides', () => {
+  const q = sanitizeQuizInput({
+    title: 'T', questions: [
+      { type: 'slide', text: 'Ronde 1', body: 'Sport', points: 'double', answers: [{ text: 'x', correct: true }] },
+      { type: 'truefalse', text: 'S', answers: [{ correct: true }, { correct: false }] },
+      { type: 'slide', text: '', image: null },
+    ],
+  });
+  assert.equal(q.questions[0].type, 'slide');
+  assert.equal(q.questions[0].body, 'Sport');
+  assert.deepEqual(q.questions[0].answers, []);
+  assert.equal(q.questions[0].points, 'none');
+  // An empty slide is reported with its list position; a quiz needs at least one real question.
+  assert.deepEqual(quizIssues(q), [{ code: 'missing_slide_content', question: 3 }]);
+  const onlySlides = sanitizeQuizInput({ title: 'T', questions: [{ type: 'slide', text: 'Hallo' }] });
+  assert.deepEqual(quizIssues(onlySlides).map((i) => i.code), ['no_questions']);
+});

@@ -122,7 +122,7 @@ function render(v) {
   lastView = v;
   applyTheme(v.theme);
   if (v.language) setLang(v.language);
-  const key = `${v.state}:${v.question?.index ?? ''}:${v.myAnswer ?? ''}`;
+  const key = `${v.state}:${v.question?.index ?? v.slide?.pos ?? ''}:${v.myAnswer ?? ''}`;
   // Avoid re-rendering (and restarting animations) when nothing relevant changed.
   if (key === renderedKey && v.state !== 'lobby') return;
   renderedKey = key;
@@ -133,6 +133,7 @@ function render(v) {
     case 'question': return v.myAnswer == null ? renderQuestion(v) : renderAnswered(v);
     case 'reveal': return renderReveal(v);
     case 'leaderboard': return renderStanding(v);
+    case 'slide': return renderSlide(v);
     case 'podium': case 'ended': return renderPodium(v);
     default: return null;
   }
@@ -261,6 +262,15 @@ function renderReveal(v) {
   const footerScore = app.querySelector('.me-score');
   if (footerScore) countUp(footerScore, v.me.score, lastScore, 900);
   lastScore = v.me.score;
+}
+
+function renderSlide(v) {
+  const s = v.slide;
+  shell(h('div.screen.center.slide-phone',
+    s.image ? h('img.slide-phone-img.anim-pop', { src: s.image, alt: '' }) : null,
+    s.title ? h('h1.screen-title.anim-up', s.title) : null,
+    s.body ? h('p.slide-phone-body.anim-up', s.body) : null,
+    h('p.screen-sub', t('play.lookAtScreen'))));
 }
 
 function renderStanding(v) {

@@ -39,8 +39,9 @@ CREATE TABLE IF NOT EXISTS questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
   position INTEGER NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('choice','truefalse')),
+  type TEXT NOT NULL CHECK (type IN ('choice','truefalse','slide')),
   text TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
   image TEXT,
   time_limit INTEGER NOT NULL DEFAULT 20,
   points TEXT NOT NULL DEFAULT 'standard' CHECK (points IN ('standard','double','none')),
@@ -70,6 +71,36 @@ if (!quizColumns.includes('show_host')) db.exec('ALTER TABLE quizzes ADD COLUMN 
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
 if (!userColumns.includes('avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
 
+// Intermission slides need a wider type CHECK and a body column. SQLite cannot alter a CHECK
+// constraint, so older databases get their questions table rebuilt once.
+const questionsSql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'questions'").get().sql;
+if (!questionsSql.includes("'slide'")) {
+  db.exec('BEGIN');
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS questions_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('choice','truefalse','slide')),
+  text TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  image TEXT,
+  time_limit INTEGER NOT NULL DEFAULT 20,
+  points TEXT NOT NULL DEFAULT 'standard' CHECK (points IN ('standard','double','none')),
+  answers TEXT NOT NULL DEFAULT '[]'
+);`);
+    db.exec(`INSERT INTO questions_new(id, quiz_id, position, type, text, image, time_limit, points, answers)
+             SELECT id, quiz_id, position, type, text, image, time_limit, points, answers FROM questions`);
+    db.exec('DROP TABLE questions');
+    db.exec('ALTER TABLE questions_new RENAME TO questions');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_questions_quiz ON questions(quiz_id, position)');
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 export const now = () => Date.now();
 
 /** Run fn inside a transaction. */
@@ -95,6 +126,8 @@ export const DEFAULT_SETTINGS = {
   streakBonus: true,
   autoAdvanceWhenAllAnswered: true,
   sounds: true,
+  logo: null, // custom logo (uploaded image), null = built-in logo
+  showAppName: true, // show the app name next to a custom logo
 };
 
 export const THEMES = ['aurora', 'ocean', 'sunset', 'forest', 'midnight'];

@@ -83,7 +83,7 @@ function render(v) {
   const prev = view;
   view = v;
   applyTheme(v.theme);
-  const key = `${v.state}:${v.question?.index ?? ''}`;
+  const key = `${v.state}:${v.question?.index ?? v.slide?.pos ?? ''}`;
   const sameScreen = key === renderedKey;
   if (!sameScreen && v.state !== 'lobby') sounds.stopMusic();
   renderControls();
@@ -93,6 +93,7 @@ function render(v) {
     case 'question': return sameScreen ? updateQuestion(v) : renderQuestion(v, key);
     case 'reveal': return sameScreen ? null : renderReveal(v, key);
     case 'leaderboard': return sameScreen ? null : renderLeaderboard(v, key);
+    case 'slide': return sameScreen ? null : renderSlide(v, key);
     case 'podium': return sameScreen ? null : renderPodium(v, key);
     case 'ended': return renderEnded();
     default: return null;
@@ -282,6 +283,22 @@ function renderLeaderboard(v, key) {
     h('div.lb-actions', h('button.btn.btn-white.btn-lg.next-btn', { onclick: next }, t('host.next'), icon('next')))));
 }
 
+// ---------------------------------------------------------------- intermission slide
+function renderSlide(v, key) {
+  clearTimer();
+  renderedKey = key;
+  sounds.whoosh();
+  const s = v.slide;
+  mount(app, h('div.slide-screen',
+    topBar(),
+    h('div.slide-stage', { class: s.image ? 'with-image' : '' },
+      s.image ? h('div.slide-media.anim-pop', h('img', { src: s.image, alt: '' })) : null,
+      (s.title || s.body) ? h('div.slide-text',
+        s.title ? h('h1.slide-title.anim-pop', s.title) : null,
+        s.body ? h('p.slide-text-body.anim-up', s.body) : null) : null),
+    h('div.lb-actions', h('button.btn.btn-white.btn-lg.next-btn', { onclick: next }, s.isLast ? t('host.toPodium') : t('host.next'), icon('next')))));
+}
+
 // ---------------------------------------------------------------- podium
 function renderPodium(v, key) {
   clearTimer();
@@ -369,7 +386,7 @@ async function boot() {
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
       if (e.target.closest('button') && e.key !== 'ArrowRight') return; // let focused buttons handle themselves
       e.preventDefault();
-      if (view && ['lobby', 'intro', 'question', 'reveal', 'leaderboard'].includes(view.state)) next();
+      if (view && ['lobby', 'intro', 'question', 'reveal', 'leaderboard', 'slide'].includes(view.state)) next();
     } else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     else if (e.key === 'm' || e.key === 'M') toggleSound();
   });

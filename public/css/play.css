@@ -131,3 +131,8 @@ body.flash-good .bg-shapes, body.flash-bad .bg-shapes { opacity: .6; }
   background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 99px; font-weight: 800; box-shadow: var(--shadow-l);
 }
 .spinner-sm { width: 18px; height: 18px; border-width: 3px; }
+.join-brand .brand-logo { height: 64px; max-width: 280px; border-radius: 16px; padding: 6px 12px; }
+
+/* ---- intermission slide ---- */
+.slide-phone-img { max-height: 30vh; border-radius: var(--radius); box-shadow: var(--shadow); object-fit: contain; }
+.slide-phone-body { font-size: 1.1rem; font-weight: 700; opacity: .95; white-space: pre-line; max-width: 32ch; }

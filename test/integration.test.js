@@ -114,6 +114,79 @@ test('profile photo and optional quiz master on the welcome screen', async () =>
   assert.equal(r.body.user.avatar, null);
 });
 
+test('custom logo setting only accepts uploaded images', async () => {
+  let r = await api('PUT', '/settings', { logo: 'https://evil.example/logo.png' });
+  assert.equal(r.status, 400);
+  const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
+  const fd = new FormData();
+  fd.append('image', new Blob([png], { type: 'image/png' }), 'logo.png');
+  const { url } = await (await fetch(`${BASE}/api/uploads`, { method: 'POST', headers: { cookie, 'X-Requested-With': 'AwesomeQuiz' }, body: fd })).json();
+  r = await api('PUT', '/settings', { logo: url, showAppName: false });
+  assert.equal(r.body.settings.logo, url);
+  const pub = (await api('GET', '/public/settings')).body;
+  assert.equal(pub.logo, url);
+  assert.equal(pub.showAppName, false);
+  r = await api('PUT', '/settings', { logo: null, showAppName: true });
+  assert.equal(r.body.settings.logo, null);
+});
+
+test('intermission slides in the game flow', async () => {
+  await api('PUT', '/settings', { showLeaderboardEvery: 1 });
+  const tf = { type: 'truefalse', text: 'Q', timeLimit: 5, answers: [{ correct: true }, { correct: false }] };
+  const { body } = await api('POST', '/quizzes', {
+    title: 'Rondes',
+    questions: [{ type: 'slide', text: 'Ronde 1', body: 'Algemeen' }, tf, { type: 'slide', text: 'Ronde 2' }, tf, { type: 'slide', text: 'Bedankt!' }],
+  });
+  assert.equal((await api('GET', '/quizzes')).body.quizzes.find((q) => q.id === body.quiz.id).questionCount, 2);
+  const { gameId, pin } = (await api('POST', '/games', { quizId: body.quiz.id })).body;
+  const host = connect({ cookie });
+  await call(host, 'host:join', { gameId });
+  const p = connect();
+  await call(p, 'player:join', { pin, nickname: 'Eva' });
+
+  const hostState = (pred) => nextState(host, 'host:state', pred);
+  const playerState = (pred) => nextState(p, 'player:state', pred);
+
+  let hs = hostState((v) => v.state === 'slide');
+  let ps = playerState((v) => v.state === 'slide');
+  await call(host, 'host:next');
+  const [h1, p1] = await Promise.all([hs, ps]);
+  assert.deepEqual([h1.slide.title, h1.slide.body, h1.slide.isLast], ['Ronde 1', 'Algemeen', false]);
+  assert.equal(p1.slide.title, 'Ronde 1');
+  assert.equal(h1.remainingMs, 0); // no timer on a slide
+
+  hs = hostState((v) => v.state === 'intro');
+  await call(host, 'host:next');
+  const intro = await hs;
+  assert.deepEqual([intro.question.index, intro.question.total], [0, 2]); // "question 1 of 2"
+  await call(host, 'host:next'); // open answers
+  const rv = playerState((v) => v.state === 'reveal');
+  await call(p, 'player:answer', { index: 0 });
+  assert.equal((await rv).result.correct, true);
+  await call(host, 'host:next'); // -> leaderboard
+  hs = hostState((v) => v.state === 'slide');
+  await call(host, 'host:next'); // -> slide "Ronde 2"
+  assert.equal((await hs).slide.title, 'Ronde 2');
+  hs = hostState((v) => v.state === 'intro');
+  await call(host, 'host:next');
+  assert.equal((await hs).question.index, 1); // "question 2 of 2"
+  await call(host, 'host:next');
+  const rv2 = playerState((v) => v.state === 'reveal');
+  await call(p, 'player:answer', { index: 1 }); // everyone answered -> automatic reveal
+  assert.equal((await rv2).result.correct, false);
+  await call(host, 'host:next'); // reveal -> leaderboard
+  hs = hostState((v) => v.state === 'slide');
+  await call(host, 'host:next'); // -> closing slide
+  const last = await hs;
+  assert.equal(last.slide.isLast, true);
+  const podium = playerState((v) => v.state === 'podium');
+  await call(host, 'host:next');
+  const fin = await podium;
+  assert.deepEqual([fin.correctCount, fin.total], [1, 2]);
+  await call(host, 'host:end');
+  [host, p].forEach((x) => x.close());
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });

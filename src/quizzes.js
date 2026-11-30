@@ -3,7 +3,8 @@ import { sanitizeImageRef } from './uploads.js';
 
 export const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120, 180, 240];
 export const POINTS = ['standard', 'double', 'none'];
-export const LIMITS = { title: 120, description: 500, question: 300, answer: 120, questions: 100, answers: 4 };
+export const LIMITS = { title: 120, description: 500, question: 300, answer: 120, questions: 100, answers: 4, body: 600 };
+export const TYPES = ['choice', 'truefalse', 'slide'];
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, max) : '');
 
@@ -24,7 +25,14 @@ export function sanitizeQuizInput(input) {
 
 function sanitizeQuestion(input) {
   const q = input && typeof input === 'object' ? input : {};
-  const type = q.type === 'truefalse' ? 'truefalse' : 'choice';
+  const type = TYPES.includes(q.type) ? q.type : 'choice';
+  if (type === 'slide') {
+    // Intermission screen (e.g. to announce a round): title, optional text and image, no answers.
+    return {
+      type, text: str(q.text, LIMITS.question), body: str(q.body, LIMITS.body), image: sanitizeImageRef(q.image),
+      timeLimit: 20, points: 'none', answers: [],
+    };
+  }
   let answers = Array.isArray(q.answers) ? q.answers.slice(0, LIMITS.answers) : [];
   answers = answers.map((a) => ({ text: str(a?.text, LIMITS.answer), correct: a?.correct === true }));
   if (type === 'truefalse') {
@@ -38,6 +46,7 @@ function sanitizeQuestion(input) {
   return {
     type,
     text: str(q.text, LIMITS.question),
+    body: '',
     image: sanitizeImageRef(q.image),
     timeLimit: TIME_LIMITS.includes(tl) ? tl : 20,
     points: POINTS.includes(q.points) ? q.points : 'standard',
@@ -49,15 +58,23 @@ function sanitizeQuestion(input) {
 export function quizIssues(quiz) {
   const issues = [];
   if (!quiz.title) issues.push({ code: 'missing_title' });
-  if (!quiz.questions.length) issues.push({ code: 'no_questions' });
+  if (!quiz.questions.some((q) => q.type !== 'slide')) issues.push({ code: 'no_questions' });
+  let number = 0;
   quiz.questions.forEach((q, i) => {
-    const n = i + 1;
-    if (!q.text.trim() && !q.image) issues.push({ code: 'missing_question_text', question: n });
-    if (!q.answers.some((a) => a.correct)) issues.push({ code: 'missing_correct_answer', question: n });
+    // `question` = position in the list (for navigation), `n` = question number as players see it.
+    const question = i + 1;
+    if (q.type === 'slide') {
+      if (!q.text.trim() && !q.image) issues.push({ code: 'missing_slide_content', question });
+      return;
+    }
+    number += 1;
+    const n = number;
+    if (!q.text.trim() && !q.image) issues.push({ code: 'missing_question_text', question, n });
+    if (!q.answers.some((a) => a.correct)) issues.push({ code: 'missing_correct_answer', question, n });
     if (q.type === 'choice') {
       const filled = q.answers.filter((a) => a.text.trim());
-      if (filled.length < 2) issues.push({ code: 'too_few_answers', question: n });
-      if (q.answers.some((a) => a.correct && !a.text.trim())) issues.push({ code: 'empty_correct_answer', question: n });
+      if (filled.length < 2) issues.push({ code: 'too_few_answers', question, n });
+      if (q.answers.some((a) => a.correct && !a.text.trim())) issues.push({ code: 'empty_correct_answer', question, n });
     }
   });
   return issues;
@@ -66,7 +83,7 @@ export function quizIssues(quiz) {
 // ---------- persistence ----------
 function rowToQuestion(r) {
   return {
-    id: r.id, type: r.type, text: r.text, image: r.image, timeLimit: r.time_limit, points: r.points,
+    id: r.id, type: r.type, text: r.text, body: r.body, image: r.image, timeLimit: r.time_limit, points: r.points,
     answers: JSON.parse(r.answers),
   };
 }
@@ -92,7 +109,7 @@ export function loadQuiz(id) {
 export function listQuizzes(user) {
   const sql = `
     SELECT q.id, q.title, q.description, q.cover_image, q.language, q.updated_at, q.owner_id, u.display_name AS owner_name,
-      (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id) AS question_count,
+      (SELECT COUNT(*) FROM questions WHERE quiz_id = q.id AND type != 'slide') AS question_count,
       (SELECT image FROM questions WHERE quiz_id = q.id AND image IS NOT NULL ORDER BY position LIMIT 1) AS first_image,
       (SELECT COUNT(*) FROM games WHERE quiz_id = q.id) AS play_count
     FROM quizzes q JOIN users u ON u.id = q.owner_id
@@ -108,8 +125,8 @@ export function listQuizzes(user) {
 
 function writeQuestions(quizId, questions) {
   db.prepare('DELETE FROM questions WHERE quiz_id = ?').run(quizId);
-  const ins = db.prepare('INSERT INTO questions(quiz_id, position, type, text, image, time_limit, points, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  questions.forEach((q, i) => ins.run(quizId, i, q.type, q.text, q.image, q.timeLimit, q.points, JSON.stringify(q.answers)));
+  const ins = db.prepare('INSERT INTO questions(quiz_id, position, type, text, body, image, time_limit, points, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  questions.forEach((q, i) => ins.run(quizId, i, q.type, q.text, q.body || '', q.image, q.timeLimit, q.points, JSON.stringify(q.answers)));
 }
 
 export function createQuiz(ownerId, data) {

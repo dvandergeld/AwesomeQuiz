@@ -1,6 +1,6 @@
 import {
   h, mount, icon, t, errorText, api, ApiError, applyTheme, setLang, loadPublicSettings, toast, modal,
-  confirmDialog, debounce, brand, tIn, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
+  confirmDialog, debounce, brand, tIn, setBranding, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
 } from './lib.js';
 
 const app = document.getElementById('app');
@@ -248,7 +248,7 @@ async function startGame(quizId) {
 }
 
 function issueText(i) {
-  return t(`issue.${i.code}`, { n: i.question });
+  return t(`issue.${i.code}`, { n: i.n ?? i.question });
 }
 
 function showIssues(quizId, issues, onPick) {
@@ -269,8 +269,10 @@ function showIssues(quizId, issues, onPick) {
 // ================================================================ quiz editor
 const uid = () => Math.random().toString(36).slice(2, 10);
 const blankQuestion = (type = 'choice') => ({
-  _id: uid(), type, text: '', image: null, timeLimit: state.settings.defaultTimeLimit || 20, points: 'standard',
-  answers: type === 'truefalse' ? [{ text: '', correct: true }, { text: '', correct: false }] : [0, 1, 2, 3].map(() => ({ text: '', correct: false })),
+  _id: uid(), type, text: '', body: '', image: null, timeLimit: state.settings.defaultTimeLimit || 20,
+  points: type === 'slide' ? 'none' : 'standard',
+  answers: type === 'slide' ? []
+    : type === 'truefalse' ? [{ text: '', correct: true }, { text: '', correct: false }] : [0, 1, 2, 3].map(() => ({ text: '', correct: false })),
 });
 
 async function renderEditor(id) {
@@ -294,7 +296,7 @@ async function renderEditor(id) {
 
   const payload = () => ({
     title: quiz.title, description: quiz.description, theme: quiz.theme, language: quiz.language, showHost: quiz.showHost, coverImage: quiz.coverImage,
-    questions: quiz.questions.map(({ type, text, image, timeLimit, points, answers }) => ({ type, text, image, timeLimit, points, answers })),
+    questions: quiz.questions.map(({ type, text, body, image, timeLimit, points, answers }) => ({ type, text, body, image, timeLimit, points, answers })),
   });
 
   async function save() {
@@ -362,6 +364,7 @@ async function renderEditor(id) {
   let dragFrom = null;
   function drawList() {
     const problems = new Set(issues.filter((i) => i.question).map((i) => i.question - 1));
+    let number = 0; // question numbers as players see them; slides are not counted
     mount(list, quiz.questions.map((q, i) => h('li.q-item', {
       class: [i === current ? 'active' : '', problems.has(i) ? 'has-issue' : ''].join(' '),
       draggable: 'true',
@@ -382,8 +385,15 @@ async function renderEditor(id) {
         drawAll();
       },
     },
-    h('button.q-thumb', { type: 'button', onclick: () => select(i), 'aria-label': t('editor.questionN', { n: i + 1 }) },
-      h('span.q-num', String(i + 1)),
+    q.type === 'slide'
+      ? h('button.q-thumb.is-slide', { type: 'button', onclick: () => select(i), 'aria-label': `${t('type.slide')}: ${q.text}` },
+        h('span.q-num.slide', icon('flag')),
+        h('span.q-thumb-body',
+          h('span.q-thumb-type', t('type.slide')),
+          h('span.q-thumb-text', q.text || t('editor.emptySlide'))),
+        problems.has(i) ? h('span.q-warn', { title: t('editor.hasIssues') }, icon('warning')) : null)
+      : h('button.q-thumb', { type: 'button', onclick: () => select(i), 'aria-label': t('editor.questionN', { n: ++number }) },
+      h('span.q-num', String(number)),
       h('span.q-thumb-body',
         h('span.q-thumb-type', q.type === 'truefalse' ? t('type.truefalse') : t('type.choice'), ' · ', `${q.timeLimit}s`),
         h('span.q-thumb-text', q.text || t('editor.emptyQuestion')),
@@ -394,7 +404,8 @@ async function renderEditor(id) {
 
   const addMenu = h('div.add-menu', { hidden: true },
     h('button', { type: 'button', onclick: () => addQuestion('choice') }, h('span.add-ic.choice', ANSWER_STYLES.map((s) => h(`i.ans-${s.key}`))), h('span', h('strong', t('type.choice')), h('small', t('type.choiceDesc')))),
-    h('button', { type: 'button', onclick: () => addQuestion('truefalse') }, h('span.add-ic.tf', h('i.ans-a'), h('i.ans-b')), h('span', h('strong', t('type.truefalse')), h('small', t('type.truefalseDesc')))));
+    h('button', { type: 'button', onclick: () => addQuestion('truefalse') }, h('span.add-ic.tf', h('i.ans-a'), h('i.ans-b')), h('span', h('strong', t('type.truefalse')), h('small', t('type.truefalseDesc')))),
+    h('button', { type: 'button', onclick: () => addQuestion('slide') }, h('span.add-ic.slide', icon('flag')), h('span', h('strong', t('type.slide')), h('small', t('type.slideDesc')))));
   const addBtn = h('button.btn.btn-primary.btn-block', {
     type: 'button',
     onclick: (e) => { e.stopPropagation(); addMenu.hidden = !addMenu.hidden; },
@@ -431,7 +442,9 @@ async function renderEditor(id) {
   function drawCanvas() {
     const q = quiz.questions[current];
     const text = h('textarea.q-input', {
-      rows: 1, maxlength: state.meta.limits.question, placeholder: t('editor.questionPlaceholder'), 'aria-label': t('editor.questionText'),
+      rows: 1, maxlength: state.meta.limits.question,
+      placeholder: t(q.type === 'slide' ? 'editor.slideTitlePlaceholder' : 'editor.questionPlaceholder'),
+      'aria-label': t(q.type === 'slide' ? 'editor.slideTitle' : 'editor.questionText'),
       oninput: (e) => { q.text = e.target.value; autoGrow(e.target); changed(); updateThumbText(); },
     });
     text.value = q.text;
@@ -465,6 +478,25 @@ async function renderEditor(id) {
       } catch (e) { handleError(e); media.classList.remove('uploading'); }
     }
     canvas._upload = upload;
+
+    if (q.type === 'slide') {
+      const body = h('textarea.slide-body', {
+        rows: 3, maxlength: state.meta.limits.body, placeholder: t('editor.slideBodyPlaceholder'), 'aria-label': t('editor.slideBody'),
+        oninput: (e) => { q.body = e.target.value; autoGrow(e.target); changed(); },
+      });
+      body.value = q.body || '';
+      requestAnimationFrame(() => autoGrow(body));
+      applyTheme(quiz.theme || state.settings.theme);
+      mount(canvas,
+        h('div.canvas-inner.slide-canvas',
+          h('span.slide-badge', icon('flag'), t('type.slide')),
+          h('div.q-input-wrap', text, h('span.char-hint', `${q.text.length}/${state.meta.limits.question}`)),
+          body,
+          media,
+          h('p.canvas-hint', icon('sparkle'), t('editor.slideHint'))));
+      text.addEventListener('input', () => { canvas.querySelector('.char-hint').textContent = `${q.text.length}/${state.meta.limits.question}`; });
+      return;
+    }
 
     const answers = h(`div.edit-answers${q.type === 'truefalse' ? '.tf' : ''}`, q.answers.map((a, i) => {
       const st = ANSWER_STYLES[i];
@@ -504,32 +536,40 @@ async function renderEditor(id) {
 
   function updateThumbText() {
     const el = list.children[current]?.querySelector('.q-thumb-text');
-    if (el) el.textContent = quiz.questions[current].text || t('editor.emptyQuestion');
+    const q = quiz.questions[current];
+    if (el) el.textContent = q.text || t(q.type === 'slide' ? 'editor.emptySlide' : 'editor.emptyQuestion');
   }
 
   function drawProps() {
     const q = quiz.questions[current];
+    const isSlide = q.type === 'slide';
     const seg = (options, value, onPick) => h('div.segmented', options.map(([v, label]) => h('button', {
       type: 'button', 'aria-pressed': String(v === value), onclick: () => onPick(v),
     }, label)));
+    const typeSeg = (options, value, onPick) => h('div.type-list', options.map(([v, label, ic]) => h('button', {
+      type: 'button', 'aria-pressed': String(v === value), onclick: () => onPick(v),
+    }, icon(ic), label)));
     mount(props,
       h('div.prop',
         h('span.label', t('editor.type')),
-        seg([['choice', t('type.choice')], ['truefalse', t('type.truefalse')]], q.type, (v) => {
+        typeSeg([['choice', t('type.choice'), 'grid'], ['truefalse', t('type.truefalse'), 'check'], ['slide', t('type.slideShort'), 'flag']], q.type, (v) => {
           if (v === q.type) return;
           const fresh = blankQuestion(v);
+          const wasSlide = q.type === 'slide';
           q.type = v;
-          q.answers = v === 'truefalse' ? fresh.answers : q.answers.length === 4 ? q.answers : fresh.answers;
+          q.answers = v !== 'choice' ? fresh.answers : q.answers.length === 4 ? q.answers : fresh.answers;
+          if (v === 'slide' || wasSlide) q.points = fresh.points;
           changed();
           drawAll();
         })),
-      h('div.prop',
+      isSlide ? h('div.prop', h('p.hint', t('editor.slideHint'))) : null,
+      isSlide ? null : h('div.prop',
         h('span.label', icon('clock'), t('editor.timeLimit')),
         h('div.time-grid', state.meta.timeLimits.map((s) => h('button', {
           type: 'button', 'aria-pressed': String(s === q.timeLimit),
           onclick: () => { q.timeLimit = s; changed(); drawProps(); drawList(); },
         }, s >= 60 ? `${s / 60}m` : `${s}s`)))),
-      h('div.prop',
+      isSlide ? null : h('div.prop',
         h('span.label', icon('trophy'), t('editor.points')),
         seg([['standard', t('points.standard')], ['double', t('points.double')], ['none', t('points.none')]], q.points, (v) => { q.points = v; changed(); drawProps(); }),
         h('p.hint', t(`points.${q.points}Hint`))),
@@ -544,13 +584,17 @@ async function renderEditor(id) {
             changed();
             drawAll();
           },
-        }, icon('copy'), t('editor.duplicateQuestion')),
+        }, icon('copy'), t(isSlide ? 'editor.duplicateSlide' : 'editor.duplicateQuestion')),
         h('button.btn.btn-ghost.btn-block.danger-text', {
           type: 'button',
           disabled: quiz.questions.length <= 1,
           onclick: async () => {
-            if (q.text || q.image || q.answers.some((a) => a.text)) {
-              const ok = await confirmDialog({ title: t('editor.deleteQuestion'), message: t('editor.deleteQuestionConfirm', { n: current + 1 }), confirmLabel: t('common.delete'), danger: true });
+            if (q.text || q.body || q.image || q.answers.some((a) => a.text)) {
+              const ok = await confirmDialog({
+                title: t(isSlide ? 'editor.deleteSlide' : 'editor.deleteQuestion'),
+                message: isSlide ? t('editor.deleteSlideConfirm') : t('editor.deleteQuestionConfirm', { n: current + 1 }),
+                confirmLabel: t('common.delete'), danger: true,
+              });
               if (!ok) return;
             }
             quiz.questions.splice(current, 1);
@@ -558,7 +602,7 @@ async function renderEditor(id) {
             changed();
             drawAll();
           },
-        }, icon('trash'), t('editor.deleteQuestion'))),
+        }, icon('trash'), t(isSlide ? 'editor.deleteSlide' : 'editor.deleteQuestion'))),
       h('div.prop.kbd-help', h('p.hint', t('editor.kbdHelp'))));
   }
 
@@ -732,6 +776,8 @@ async function renderSettings() {
         row(t('settings.language'), t('settings.languageHint'), seg('language', [['nl', 'Nederlands'], ['en', 'English']]))),
       h('section.card.settings-card',
         h('h2', icon('palette'), t('settings.appearance')),
+        logoBlock(s, dis),
+        h('h3', t('settings.theme')),
         h('p.hint', t('settings.themeHint')),
         themes),
       h('section.card.settings-card',
@@ -776,6 +822,52 @@ async function renderSettings() {
         h('div.field', h('label', t('settings.newPw')), nw, h('span.hint', t('settings.pwHint'))),
         h('div.field', h('label', t('settings.repeatPw')), nw2),
         h('button.btn.btn-primary', { type: 'submit' }, t('settings.changePassword'))))));
+}
+
+/** Custom logo: upload, restore the built-in logo, and whether the app name stays next to it. */
+function logoBlock(s, disabled) {
+  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => e.target.files[0] && upload(e.target.files[0]) });
+  const wrap = h('div.logo-block');
+
+  async function save(patch) {
+    const r = await api('PUT', '/settings', patch);
+    Object.assign(s, patch);
+    state.settings = r.settings;
+    state.publicSettings = { ...state.publicSettings, logo: r.settings.logo, showAppName: r.settings.showAppName };
+    setBranding(r.settings);
+    renderSettings(); // re-renders the sidebar with the new logo
+  }
+  async function upload(file) {
+    if (file.size > 5 * 1024 * 1024) return toast(errorText('file_too_large'), 'error');
+    wrap.classList.add('busy');
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const { url } = await api('POST', '/uploads', fd);
+      await save({ logo: url });
+      toast(t('settings.logoSaved'), 'success');
+    } catch (e) { handleError(e); wrap.classList.remove('busy'); }
+  }
+
+  mount(wrap,
+    h('div.logo-preview', { 'aria-label': t('settings.logoPreview') },
+      h('div.logo-preview-stage', brand(s.appName)),
+      h('div.logo-preview-light', brand(s.appName))),
+    h('div.logo-side',
+      h('strong', t('settings.logo')),
+      h('p.hint', t('settings.logoHint')),
+      h('div.inline',
+        h('button.btn.btn-ghost.btn-sm', { type: 'button', disabled, onclick: () => input.click() }, icon('image'), s.logo ? t('settings.photoChange') : t('settings.logoUpload')),
+        s.logo ? h('button.btn.btn-ghost.btn-sm', {
+          type: 'button', disabled,
+          onclick: async () => { try { await save({ logo: null }); toast(t('settings.logoReset'), 'success'); } catch (e) { handleError(e); } },
+        }, t('settings.logoDefault')) : null),
+      s.logo ? h('label.switch.small-switch', h('input', {
+        type: 'checkbox', checked: s.showAppName !== false, disabled,
+        onchange: async (e) => { try { await save({ showAppName: e.target.checked }); } catch (ex) { handleError(ex); } },
+      }), h('span', t('settings.showAppName'))) : null),
+    input);
+  return wrap;
 }
 
 function profilePhotoRow() {

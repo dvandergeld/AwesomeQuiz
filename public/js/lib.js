@@ -76,6 +76,7 @@ const ICONS = {
   arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   next: '<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   sparkle: '<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
   warning: '<path d="M12 3 2 21h20zM12 10v5M12 18v.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   globe: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -156,6 +157,7 @@ export async function loadPublicSettings() {
     const s = await api('GET', '/public/settings');
     setLang(s.language);
     applyTheme(s.theme);
+    setBranding(s);
     return s;
   } catch {
     setLang('nl');
@@ -281,8 +283,27 @@ export function decorateBackground() {
   document.body.prepend(shapes);
 }
 
+// ---------- branding (custom logo) ----------
+const branding = { logo: null, showAppName: true };
+
+/** Apply the configured logo everywhere, including the browser tab icon. */
+export function setBranding({ logo = null, showAppName = true } = {}) {
+  branding.logo = logo || null;
+  branding.showAppName = showAppName !== false;
+  const link = document.querySelector('link[rel=icon]');
+  if (link) {
+    link.href = branding.logo || '/img/favicon.svg';
+    link.type = branding.logo ? '' : 'image/svg+xml';
+  }
+}
+
+/** App logo + name. Pass an empty name for the logo only. */
 export function brand(name = 'AwesomeQuiz') {
-  return h('span.brand', h('span.brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span.brand-name', name));
+  const showName = !!name && (!branding.logo || branding.showAppName);
+  const mark = branding.logo
+    ? h('span.brand-logo', h('img', { src: branding.logo, alt: showName ? '' : name || '' }))
+    : h('span.brand-mark', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+  return h('span.brand', { class: branding.logo ? 'has-logo' : '' }, mark, showName ? h('span.brand-name', name) : null);
 }
 
 export function confetti(count = 120) {
