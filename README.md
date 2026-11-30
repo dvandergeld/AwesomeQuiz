@@ -1,70 +1,89 @@
 # AwesomeQuiz
 
-Een realtime multiplayer-quizapp in één container. De quizmaster maakt quizzen in de browser en presenteert ze op een laptop of beamer. Deelnemers spelen mee op hun telefoon.
+**English** · [Nederlands](README.nl.md)
 
-- **Beheer** (`/admin`): inloggen, quizzen maken (met afbeeldingen), instellingen (taal, thema, spelverloop), gebruikers en geschiedenis
-- **Presentatiemodus** (`/host/<id>`): welkomstscherm met PIN en QR-code, vragen met afteltimer, antwoordverdeling, tussenstand en podium
-- **Spelers** (`/`): meedoen via link, QR-code of de eenmalige 6-cijferige game-PIN. Een goed antwoord levert meer punten op naarmate je sneller antwoordt.
+A self-hosted, realtime multiplayer quiz app in a single container. The quiz master creates quizzes in the browser and presents them on a laptop or projector; players join with their phones.
 
-## Snel starten met Docker
+- **Admin** (`/admin`): log in, create quizzes (with images and intermission screens), settings (language, theme, logo, gameplay), users and history
+- **Presenter mode** (`/host/<id>`): welcome screen with PIN and QR code, questions with a countdown, answer distribution, scoreboard and podium
+- **Players** (`/`): join via link, QR code or the single-use 6-digit game PIN. Correct answers score more points the faster you answer.
+
+## Quick start with Docker
+
+The ready-made image is on Docker Hub for `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi):
 
 ```bash
-cp .env.example .env        # pas PUBLIC_URL en ADMIN_PASSWORD aan
+docker run -d --name awesomequiz \
+  -p 3000:3000 \
+  -v awesomequiz-data:/data \
+  -e ADMIN_PASSWORD='choose-a-long-password' \
+  -e PUBLIC_URL='http://192.168.1.10:3000' \
+  --restart unless-stopped \
+  dvandergeld/awesomequiz:latest
+```
+
+Then open `http://<server>:3000/admin` and log in as `admin`. If you left `ADMIN_PASSWORD` empty, a random password is printed in `docker logs awesomequiz`. Change it right away under **Settings → My account**.
+
+> **Important:** set `PUBLIC_URL` to the address phones use to reach the server, e.g. `http://192.168.1.10:3000` or `https://quiz.example.com`. That address goes into the QR code and the join link.
+
+### Build from source
+
+```bash
+cp .env.example .env        # adjust PUBLIC_URL and ADMIN_PASSWORD
 docker compose up -d --build
-docker compose logs awesomequiz   # toont het admin-wachtwoord als je er zelf geen hebt ingesteld
+docker compose logs awesomequiz   # shows the admin password if you did not set one
 ```
 
-Open daarna `http://<server>:3000/admin` en log in. Wijzig het wachtwoord direct onder **Instellingen → Mijn account**.
+## Features
 
-> **Belangrijk:** zet `PUBLIC_URL` op het adres waarop telefoons de server kunnen bereiken (bijv. `http://192.168.1.10:3000` of `https://quiz.jouwdomein.nl`). Dat adres staat in de QR-code en de join-link.
+### Language and name
 
-### Taal en naam
+- **App name**: change it under **Settings → General** (default *AwesomeQuiz*). The name appears in the admin, on the presentation screen and on the phones.
+- **Admin language**: English (default) or Dutch, also under **Settings → General**. This is also the default language for quizzes.
+- **Language per quiz**: in the editor under **Quiz settings → Quiz language**. The presentation screen and the players' phones then use that language, independently of the admin language.
 
-- **Naam van de app**: aan te passen onder **Instellingen → Algemeen** (standaard *AwesomeQuiz*). De naam verschijnt in het beheer, op het presentatiescherm en op de telefoons.
-- **Taal van het beheer**: Engels (standaard) of Nederlands, ook onder **Instellingen → Algemeen**. Dit is meteen de standaardtaal voor quizzen.
-- **Taal per quiz**: in de editor onder **Quiz-instellingen → Taal van de quiz**. Het presentatiescherm en de telefoons van de spelers gebruiken dan die taal, los van de taal van het beheer.
+### Themes and logo
 
-### Eigen logo
+- **6 colour themes**: Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black). Pick a default theme under **Settings → Appearance**, or override it per quiz under **Quiz settings**.
+- **Custom logo**: under **Settings → Appearance → Logo** you can upload your own logo (PNG, JPG, GIF or WebP, max 5 MB; a PNG with a transparent background works best). It replaces the built-in logo in the admin, on the presentation screen, on the phones and in the browser tab. You choose whether the app name stays next to it; **Restore default logo** brings the original back.
 
-Onder **Instellingen → Uiterlijk → Logo** upload je een eigen logo (PNG, JPG, GIF of WebP, max 5 MB; een PNG met transparante achtergrond werkt het best). Het logo vervangt het standaardlogo in het beheer, op het presentatiescherm, op de telefoons en in het browsertabblad. Je kiest zelf of de app-naam ernaast blijft staan, en met **Standaardlogo herstellen** ga je terug naar het standaardlogo.
+### Intermission screens
 
-### Tussenschermen
+Use **Add question → Intermission** (or the question type on the right in the editor) to add a screen between questions with a title and, optionally, text and an image. Handy for announcing a round or topic. An intermission stays on screen until you click *Next*. It is not counted in the question numbering ("Question 3 of 10") and awards no points. Players also see it on their phones.
 
-Via **Vraag toevoegen → Tussenscherm** (of het vraagtype rechts in de editor) voeg je tussen de vragen een scherm toe met een titel en optioneel tekst en een afbeelding. Handig om een ronde of onderwerp aan te kondigen. Een tussenscherm blijft staan tot je op *Volgende* klikt, het telt niet mee in de vraagnummering ("Vraag 3 van 10") en het levert geen punten op. De spelers zien de titel ook op hun telefoon.
+### Profile photo and quiz master on the welcome screen
 
-### Profielfoto en quizmaster op het welkomstscherm
+- Every administrator or quiz master can upload a profile photo under **Settings → My account**. The browser crops it to a square and scales it down (512×512), which also strips metadata such as GPS location.
+- Per quiz, **Quiz settings → Welcome screen → Show quiz master** turns the quiz master's name and photo on the welcome screen on or off (off by default). It shows the quiz master who starts the game.
 
-- Iedere beheerder of quizmaster kan onder **Instellingen → Mijn account** een profielfoto uploaden. De foto wordt in de browser vierkant bijgesneden en verkleind (512×512); daarbij worden ook metadata zoals de GPS-locatie verwijderd.
-- Per quiz zet je onder **Quiz-instellingen → Welkomstscherm → Quizmaster tonen** de naam en foto van de quizmaster aan of uit (standaard uit). Getoond wordt de quizmaster die het spel start.
+## Configuration (environment variables)
 
-### Configuratie (omgevingsvariabelen)
-
-| Variabele | Standaard | Betekenis |
+| Variable | Default | Description |
 |---|---|---|
-| `ADMIN_USERNAME` | `admin` | Eerste beheerder (alleen bij de allereerste start) |
-| `ADMIN_PASSWORD` | *(willekeurig, staat in de logs)* | Minimaal 10 tekens |
-| `PUBLIC_URL` | *(adres van de request)* | Basis-URL voor QR-code en join-link |
-| `COOKIE_SECURE` | `auto` | `auto`: beveiligde cookie zodra de app via HTTPS wordt geopend. `true`: alleen HTTPS (plus HSTS), aanbevolen voor gebruik via internet. `false`: nooit. |
-| `TRUST_PROXY` | – | Zet op `1` achter een reverse proxy (Caddy, Traefik, nginx) |
-| `MAX_PLAYERS` | `200` | Maximaal aantal spelers per spel |
-| `MAX_UPLOAD_MB` | `5` | Maximale grootte van afbeeldingen |
-| `SESSION_TTL_HOURS` | `12` | Hoe lang een beheerder ingelogd blijft |
+| `ADMIN_USERNAME` | `admin` | First administrator (only on the very first start) |
+| `ADMIN_PASSWORD` | *(random, printed in the logs)* | At least 10 characters |
+| `PUBLIC_URL` | *(address of the request)* | Base URL for the QR code and join link |
+| `COOKIE_SECURE` | `auto` | `auto`: secure cookie whenever the app is opened over HTTPS. `true`: HTTPS only (plus HSTS), recommended for internet-facing installs. `false`: never. |
+| `TRUST_PROXY` | – | Set to `1` behind a reverse proxy (Caddy, Traefik, nginx) |
+| `MAX_PLAYERS` | `200` | Maximum number of players per game |
+| `MAX_UPLOAD_MB` | `5` | Maximum image size |
+| `SESSION_TTL_HOURS` | `12` | How long an administrator stays logged in |
 
-Alle data (SQLite-database en geüploade afbeeldingen) staat in het volume `quizdata` (`/data`).
+All data (SQLite database and uploaded images) lives in the `/data` volume.
 
-### HTTPS
+### HTTPS and reverse proxies
 
-Voor gebruik via internet zet je er een reverse proxy met TLS voor. Een voorbeeld met Caddy:
+For internet-facing installs, put a reverse proxy with TLS in front of the app. A Caddy example:
 
 ```
-quiz.jouwdomein.nl {
+quiz.example.com {
     reverse_proxy awesomequiz:3000
 }
 ```
 
-Zet daarna **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.jouwdomein.nl`** en `COOKIE_SECURE=true`. Achter een proxy zijn `TRUST_PROXY` en `PUBLIC_URL` allebei nodig. Zonder deze twee weigert de app de realtime verbinding van de browser: het adres dat de app ziet wijkt dan af van het adres in de adresbalk. De pagina toont dan "Geen verbinding" en de serverlogs zeggen precies wat je moet instellen.
+Then set **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.example.com`** and `COOKIE_SECURE=true`. Behind a proxy you need both `TRUST_PROXY` and `PUBLIC_URL`. Without them, the app refuses the browser's realtime connection, because the address the app sees differs from the one in the address bar. The page then shows "Can't connect", and the server logs say exactly what to set.
 
-WebSockets zijn aanbevolen maar niet verplicht: zonder WebSocket-ondersteuning valt de app automatisch terug op gewone HTTP-verzoeken (long-polling). Gebruik je nginx, geef dan de host en WebSockets door:
+WebSockets are recommended but not required: without WebSocket support the app automatically falls back to plain HTTP requests (long-polling). With nginx, pass on the host and WebSockets:
 
 ```nginx
 location / {
@@ -79,78 +98,96 @@ location / {
 }
 ```
 
-## Publiceren op Docker Hub
+### Updating
 
-De workflow `.github/workflows/docker-publish.yml` bouwt de image voor `linux/amd64` en `linux/arm64`, pusht hem naar Docker Hub en werkt daar de beschrijving bij (uit `DOCKERHUB.md`).
+```bash
+docker pull dvandergeld/awesomequiz:latest
+```
 
-Eenmalig instellen in GitHub onder **Settings → Secrets and variables → Actions**:
+Then recreate the container. A restart alone keeps the old image. In Portainer, use **Recreate** with **Re-pull image** enabled. Database migrations run automatically on startup, and your data in `/data` is kept. The running version is shown under **Settings → About this app**.
 
-| Soort | Naam | Waarde |
+## How a game works
+
+1. Click **Start** on a quiz in the admin. The presentation opens with the PIN, the QR code and the players as they join. Click a player to remove them, or lock the game with the padlock.
+2. Players scan the QR code (or go to the address and enter the PIN), choose a nickname and tap their avatar to pick another one.
+3. Each question is first announced briefly (5 seconds), then the timer starts. The phones show the question and the answer buttons.
+4. When everyone has answered or time is up, the screen shows the answer distribution. Each player sees on their own phone whether they were right, the points they earned, their streak and their current position.
+5. Scoreboard → next question → … → podium with confetti. The results are saved under **History**.
+
+**Presenter controls:** `Space`/`→` = next · `F` = full screen · `M` = sound on/off. Buttons in the bottom-right corner lock the game, toggle sound and full screen, and end the game.
+
+### Scoring
+
+- Correct answer: between **500 and 1,000 points**, depending on speed (instant answer = 1,000, at the buzzer = 500)
+- **Double points** can be set per question (up to 2,000), or **no points** for a warm-up question
+- **Streak bonus** (can be turned off): +100 per consecutive correct answer, up to +500
+- The server measures the time, so the phone's clock has no influence
+
+## Security
+
+- Passwords are hashed with **scrypt**. After 5 failed attempts from the same IP address, that IP is blocked for that account for 15 minutes, so an attacker cannot lock out the real user. After 50 failed attempts in total (from all addresses together), the account is locked for 15 minutes. Logins, uploads and the API are also rate-limited.
+- An open presentation screen loses control immediately when you log out, change your password or the user is deleted.
+- Sessions are random tokens; only a hash is stored in the database. The cookie is `HttpOnly` and `SameSite=Strict`, plus `Secure` and the `__Host-` prefix over HTTPS. Changing your password logs out other sessions.
+- **CSRF protection**: same-origin check plus a mandatory custom header on every state-changing API call
+- **Strict Content Security Policy** without inline scripts. All user input is rendered as text (never via `innerHTML`), so nicknames and quiz texts cannot inject scripts (XSS).
+- **Uploads** are checked by their magic bytes (PNG/JPG/GIF/WebP only; SVG is rejected), get a random name and are served with `nosniff` and a sandbox CSP
+- **Realtime connections** from other origins are refused. Presenter actions require the logged-in owner.
+- **Game integrity**: players only learn the correct answer after the question ends. Each player can answer once, and only in time. PIN guessing is rate-limited per IP, and a PIN stops working once its game has ended.
+- Roles: an **administrator** manages users and settings; a **quiz master** only sees their own quizzes
+- The Docker container runs as non-root with a read-only filesystem, no Linux capabilities and `no-new-privileges`. npm is removed from the runtime image.
+
+## Publishing to Docker Hub
+
+The workflow `.github/workflows/docker-publish.yml` builds the image for `linux/amd64` and `linux/arm64`, pushes it to Docker Hub and updates the description there (from `DOCKERHUB.md`).
+
+One-time setup in GitHub under **Settings → Secrets and variables → Actions**:
+
+| Type | Name | Value |
 |---|---|---|
-| Variable | `DOCKERHUB_IMAGE` | bijv. `jouwnaam/awesomequiz` |
-| Secret | `DOCKERHUB_USERNAME` | je Docker Hub-gebruikersnaam |
-| Secret | `DOCKERHUB_TOKEN` | een Docker Hub *personal access token* met scope **Read, Write, Delete** |
+| Variable | `DOCKERHUB_IMAGE` | e.g. `yourname/awesomequiz` |
+| Secret | `DOCKERHUB_USERNAME` | your Docker Hub username |
+| Secret | `DOCKERHUB_TOKEN` | a Docker Hub *personal access token* with scope **Read, Write, Delete** |
 
-Een release maak je door een versietag te pushen:
+To release, create a release on GitHub (**Releases → Draft a new release**) with a new tag such as `v1.2.0`, or push the tag yourself:
 
 ```bash
-git tag v1.0.0
+git tag v1.2.0
 ```
 ```bash
-git push origin v1.0.0
+git push origin v1.2.0
 ```
 
-Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. De GitHub-tag is de enige bron voor het versienummer: release `v1.1.0` levert Docker-tag `1.1.0` op, en de app toont dan onder **Instellingen → Over deze app** ook *v1.1.0*. Images die je zelf bouwt uit de broncode (bijv. een Portainer-stack met `build: .`) tonen het versienummer uit `package.json`; dat wordt bij elke wijziging bijgewerkt. Komen release-tag en `package.json` niet overeen, dan geeft de publicatie-workflow een waarschuwing. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
+This publishes the Docker tags `1.2.0`, `1.2`, `1` and `latest`.
 
-## Lokaal ontwikkelen
+**Versions:**
+- The GitHub tag is the source of the version number. Release `v1.2.0` produces Docker tag `1.2.0`, and the app shows *v1.2.0* under **Settings → About this app**.
+- The version is stored as a file inside the image, so tools that copy environment variables when recreating a container (such as Portainer) cannot keep showing an old number.
+- Images you build yourself from source show the version from `package.json`. If the release tag and `package.json` differ, the publish workflow shows a warning.
 
-Vereist Node.js 22.13 of nieuwer. Er is geen build-stap.
+`.github/workflows/ci.yml` runs the tests on every push, builds the image and smoke-tests the container.
+
+## Local development
+
+Requires Node.js 22.13 or newer. There is no build step.
 
 ```bash
 npm install
-ADMIN_PASSWORD=een-lang-wachtwoord npm run dev
+ADMIN_PASSWORD=a-long-password npm run dev
 ```
 
 ```bash
 npm test
 ```
 
-## Zo werkt een spel
+## Tech stack
 
-1. **Beheer → Start** bij een quiz. De presentatie opent met de PIN, de QR-code en de spelers die binnenkomen. Klik op een speler om die te verwijderen, of vergrendel het spel met het slotje.
-2. Spelers scannen de QR-code (of gaan naar het adres en vullen de PIN in), kiezen een bijnaam en tikken op hun avatar om een andere te kiezen.
-3. Per vraag krijg je eerst een korte aankondiging (5 sec), daarna gaat de timer lopen. Op de telefoon staan de vraag en de antwoordknoppen.
-4. Als iedereen heeft geantwoord of de tijd op is, toont het scherm de antwoordverdeling. Elke speler ziet op de eigen telefoon goed/fout, de verdiende punten, de reeks en de huidige positie.
-5. Tussenstand → volgende vraag → … → podium met confetti. De uitslag komt in **Geschiedenis**.
-
-**Bediening van de presentatie:** `Spatie`/`→` = volgende · `F` = volledig scherm · `M` = geluid aan/uit. Rechtsonder staan knoppen voor vergrendelen, geluid, volledig scherm en stoppen.
-
-### Puntentelling
-
-- Goed antwoord: tussen **500 en 1.000 punten**, afhankelijk van de snelheid (direct antwoorden = 1.000, op de valreep = 500)
-- **Dubbele punten** per vraag instelbaar (tot 2.000), of **geen punten** voor een opwarmvraag
-- **Reeksbonus** (aan/uit te zetten): +100 per opeenvolgend goed antwoord, maximaal +500
-- De server meet de tijd, zodat de klok van de telefoon geen invloed heeft
-
-## Beveiliging
-
-- Wachtwoorden worden gehasht met **scrypt**. Na 5 mislukte pogingen vanaf hetzelfde IP-adres wordt dat IP-adres 15 minuten voor dat account geblokkeerd. Een aanvaller kan de echte gebruiker zo niet buitensluiten. Bij 50 mislukte pogingen in totaal (vanaf alle adressen samen) gaat het account 15 minuten op slot. Daarnaast is er een rate limit op inloggen, uploads en de API.
-- Een geopend presentatiescherm verliest direct de bediening als je uitlogt, je wachtwoord wijzigt of de gebruiker wordt verwijderd.
-- Sessies zijn willekeurige tokens; in de database staat alleen de hash. De cookie is `HttpOnly` en `SameSite=Strict`, en `Secure` + `__Host-`-prefix via HTTPS. Bij een wachtwoordwijziging worden andere sessies uitgelogd.
-- **CSRF-bescherming**: same-origin-controle plus een verplichte custom header op alle wijzigende API-calls
-- **Strikte Content-Security-Policy** zonder inline scripts. Alle gebruikersinvoer wordt als tekst gerenderd (nooit via `innerHTML`), dus geen XSS via bijnamen of quizteksten.
-- **Uploads** worden gecontroleerd op magic bytes (alleen PNG/JPG/GIF/WebP; SVG wordt geweigerd), krijgen een willekeurige naam en worden geserveerd met `nosniff` en een sandbox-CSP
-- **WebSockets** weigeren cross-origin verbindingen. Hostacties vereisen een ingelogde eigenaar.
-- **Spelintegriteit**: spelers krijgen pas na afloop van een vraag te zien welk antwoord goed was. Je kunt maar één keer antwoorden, alleen binnen de tijd. Brute-forcen van de PIN wordt afgeremd per IP. De PIN werkt niet meer zodra het spel is beëindigd.
-- Rollen: een **beheerder** beheert gebruikers en instellingen; een **quizmaster** ziet alleen de eigen quizzen
-- De Docker-container draait als non-root met een read-only filesystem, zonder Linux-capabilities en met `no-new-privileges`
-
-## Techniek
-
-Eén Node.js-applicatie (Express + Socket.IO) die zowel de API als de frontend serveert. Opslag gebeurt in SQLite (ingebouwd in Node). De frontend is vanilla JavaScript met ES-modules, zonder build-stap of framework. Het geluid wordt gesynthetiseerd met de Web Audio API, dus er zijn geen audiobestanden nodig.
+The whole app is a single Node.js application (Express + Socket.IO) that serves both the API and the frontend.
+- **Storage:** SQLite, built into Node.
+- **Frontend:** vanilla JavaScript with ES modules, without a build step or framework.
+- **Sound:** synthesised with the Web Audio API, so there are no audio files.
 
 ```
-src/            server: auth, API, quizopslag, uploads, game-engine (src/game)
-public/         frontend: admin, host (presentatie), play (telefoon)
-test/           unit- en integratietests (inclusief een volledig spel via sockets)
+src/            server: auth, API, quiz storage, uploads, game engine (src/game)
+public/         frontend: admin, host (presentation), play (phone)
+test/           unit and integration tests (including a full game over sockets)
 ```
