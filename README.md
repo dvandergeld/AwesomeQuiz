@@ -100,7 +100,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. De GitHub-tag is de enige bron voor het versienummer: release `v1.1.0` levert Docker-tag `1.1.0` op, en de app toont dan onder **Instellingen → Over deze app** ook *v1.1.0*. Je hoeft nergens anders een versienummer aan te passen. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
+Dat publiceert de tags `1.0.0`, `1.0`, `1` en `latest`. De GitHub-tag is de enige bron voor het versienummer: release `v1.1.0` levert Docker-tag `1.1.0` op, en de app toont dan onder **Instellingen → Over deze app** ook *v1.1.0*. Images die je zelf bouwt uit de broncode (bijv. een Portainer-stack met `build: .`) tonen het versienummer uit `package.json`; dat wordt bij elke wijziging bijgewerkt. Komen release-tag en `package.json` niet overeen, dan geeft de publicatie-workflow een waarschuwing. Daarnaast draait `.github/workflows/ci.yml` bij elke push de tests, bouwt de image en voert een rooktest uit op de container.
 
 ## Lokaal ontwikkelen
 
