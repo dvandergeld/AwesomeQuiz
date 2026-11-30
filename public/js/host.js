@@ -359,6 +359,18 @@ async function boot() {
     if (r.error) renderError(r.error);
   });
   socket.on('disconnect', () => toast(t('host.disconnected'), 'error'));
+  let failures = 0;
+  socket.on('connect_error', () => {
+    failures += 1;
+    if (view || failures !== 2) return; // only before the first successful connection
+    renderedKey = '';
+    controls.hidden = true;
+    mount(app, h('div.ended',
+      h('div.big-emoji', '🔌'),
+      h('h1', t('host.cantConnect')),
+      h('p.conn-hint', t('host.cantConnectHint')),
+      h('div.spinner')));
+  });
   socket.on('host:state', (v) => {
     // The presentation follows the quiz language (falls back to the app language).
     if (v.appName) settings.appName = v.appName;

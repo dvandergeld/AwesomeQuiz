@@ -207,3 +207,4 @@
 }
 .slide-screen .lb-actions { display: flex; justify-content: center; }
 .slide-media img { width: 100%; height: auto; max-height: 100%; }
+.conn-hint { max-width: 60ch; font-weight: 700; opacity: .9; font-size: clamp(14px, 1.2vw, 20px); }

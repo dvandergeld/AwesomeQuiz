@@ -242,6 +242,8 @@ export const dict = {
     'host.fullscreen': 'Volledig scherm',
     'host.sound': 'Geluid aan/uit',
     'host.disconnected': 'Verbinding verbroken — opnieuw verbinden…',
+    'host.cantConnect': 'Geen realtime verbinding met de server',
+    'host.cantConnectHint': 'We blijven het proberen. Draait de app achter een reverse proxy? Stel dan PUBLIC_URL (het adres in de adresbalk) en TRUST_PROXY=1 in. De serverlogs vertellen precies wat er mis is.',
 
     'play.pinLabel': 'Game-PIN',
     'play.pinPlaceholder': 'Game-PIN',
@@ -287,6 +289,8 @@ export const dict = {
     'play.ended': 'Het spel is afgelopen',
     'play.backHome': 'Terug naar start',
     'play.reconnecting': 'Opnieuw verbinden…',
+    'play.cantConnect': 'Geen verbinding met de quiz',
+    'play.cantConnectHint': 'We blijven het proberen. Controleer je internetverbinding of vraag de quizmaster om hulp.',
 
     'err.generic': 'Er ging iets mis. Probeer het opnieuw.',
     'err.offline': 'Geen verbinding met de server',
@@ -296,7 +300,7 @@ export const dict = {
     'err.rate_limited': 'Rustig aan! Wacht even en probeer het opnieuw.',
     'err.unauthorized': 'Je bent niet ingelogd',
     'err.forbidden': 'Je hebt hier geen rechten voor',
-    'err.csrf_failed': 'Beveiligingscontrole mislukt. Ververs de pagina.',
+    'err.csrf_failed': 'Beveiligingscontrole mislukt. Ververs de pagina. Blijft dit gebeuren achter een reverse proxy? Stel dan PUBLIC_URL en TRUST_PROXY=1 in (zie de serverlogs).',
     'err.not_found': 'Niet gevonden',
     'err.pin_not_found': 'We kunnen geen spel met deze PIN vinden',
     'err.game_locked': 'Dit spel is vergrendeld door de quizmaster',
@@ -566,6 +570,8 @@ export const dict = {
     'host.fullscreen': 'Full screen',
     'host.sound': 'Sound on/off',
     'host.disconnected': 'Connection lost — reconnecting…',
+    'host.cantConnect': 'No realtime connection to the server',
+    'host.cantConnectHint': 'We keep trying. Running behind a reverse proxy? Set PUBLIC_URL (the address in the address bar) and TRUST_PROXY=1. The server logs explain exactly what is wrong.',
 
     'play.pinLabel': 'Game PIN',
     'play.pinPlaceholder': 'Game PIN',
@@ -611,6 +617,8 @@ export const dict = {
     'play.ended': 'The game has ended',
     'play.backHome': 'Back to start',
     'play.reconnecting': 'Reconnecting…',
+    'play.cantConnect': 'Can’t connect to the quiz',
+    'play.cantConnectHint': 'We keep trying. Check your internet connection or ask the quiz master for help.',
 
     'err.generic': 'Something went wrong. Please try again.',
     'err.offline': 'No connection to the server',
@@ -620,7 +628,7 @@ export const dict = {
     'err.rate_limited': 'Easy there! Wait a moment and try again.',
     'err.unauthorized': 'You are not logged in',
     'err.forbidden': 'You do not have permission for this',
-    'err.csrf_failed': 'Security check failed. Please refresh the page.',
+    'err.csrf_failed': 'Security check failed. Please refresh the page. Keeps happening behind a reverse proxy? Set PUBLIC_URL and TRUST_PROXY=1 (see the server logs).',
     'err.not_found': 'Not found',
     'err.pin_not_found': 'We could not find a game with this PIN',
     'err.game_locked': 'This game has been locked by the quiz master',

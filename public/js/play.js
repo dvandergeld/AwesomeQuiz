@@ -338,6 +338,20 @@ async function boot() {
     first = false;
   });
   socket.on('disconnect', () => { if (lastView || store.get()) banner.hidden = false; });
+  // Never connected yet: explain instead of showing an endless spinner. Socket.IO keeps retrying,
+  // and the 'connect' handler above renders the normal screen as soon as it works.
+  let failures = 0;
+  socket.on('connect_error', () => {
+    failures += 1;
+    if (!first || failures < 2 || renderedKey === 'conn-error') return;
+    renderedKey = 'conn-error';
+    mount(app, h('div.play-body', h('div.screen.center',
+      h('div.big-emoji.anim-pop', '🔌'),
+      h('h1.screen-title', t('play.cantConnect')),
+      h('p.screen-sub', t('play.cantConnectHint')),
+      h('div.dots', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i')))));
+  });
+  socket.on('connect', () => { failures = 0; if (renderedKey === 'conn-error') renderedKey = ''; });
   socket.on('player:state', (v) => { if (v.state === 'lobby' && !lastView) vibrate(30); quizTitle = v.quizTitle; render(v); });
   socket.on('player:removed', ({ reason }) => {
     if (reason === 'ended' && ['podium', 'ended'].includes(lastView?.state)) { store.clear(); return; }

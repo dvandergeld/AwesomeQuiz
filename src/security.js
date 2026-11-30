@@ -5,12 +5,41 @@ import { config } from './config.js';
 export function isSameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // same-origin GET/HEAD navigations and non-browser clients
-  let originHost;
-  try { originHost = new URL(origin).host; } catch { return false; }
+  let url;
+  try { url = new URL(origin); } catch { return false; }
   const allowed = new Set([req.headers.host]);
   if (config.trustProxy && req.headers['x-forwarded-host']) allowed.add(String(req.headers['x-forwarded-host']).split(',')[0].trim());
   if (config.publicUrl) { try { allowed.add(new URL(config.publicUrl).host); } catch { /* ignore */ } }
-  return allowed.has(originHost);
+  if (allowed.has(url.host)) return true;
+  warnOriginMismatch(url, req);
+  return false;
+}
+
+// ---------- deployment hints (logged once, so misconfigurations are easy to diagnose) ----------
+const warnedOrigins = new Set();
+
+/** A refused origin is usually a reverse proxy that rewrites the Host header, not an attack. */
+function warnOriginMismatch(url, req) {
+  if (warnedOrigins.has(url.origin) || warnedOrigins.size >= 20) return;
+  warnedOrigins.add(url.origin);
+  const behindProxy = !!(req.headers['x-forwarded-for'] || req.headers['x-forwarded-host']);
+  console.warn([
+    `[awesomequiz] Refused a request from ${JSON.stringify(url.origin)}: this server is reached as ${JSON.stringify(req.headers.host || '')}.`,
+    behindProxy
+      ? `[awesomequiz] You are behind a reverse proxy. Set PUBLIC_URL=${url.origin} and TRUST_PROXY=1 (or let the proxy pass the original Host header).`
+      : `[awesomequiz] If ${url.origin} is your own address, set PUBLIC_URL=${url.origin}. Otherwise this was a blocked cross-site request.`,
+  ].join('\n'));
+}
+
+let warnedProxy = false;
+/** Warn once when requests arrive through a reverse proxy while TRUST_PROXY is not set. */
+export function proxyHint(req, _res, next) {
+  if (!warnedProxy && !config.trustProxy && req.headers['x-forwarded-for']) {
+    warnedProxy = true;
+    console.warn('[awesomequiz] Requests arrive through a reverse proxy (X-Forwarded-For is set) but TRUST_PROXY is not set.\n'
+      + '[awesomequiz] Set TRUST_PROXY=1 so client IP addresses, HTTPS detection and rate limits work correctly.');
+  }
+  next();
 }
 
 export const securityHeaders = helmet({
@@ -51,6 +80,7 @@ export const loginLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'rate_limited' },
+  validate: { xForwardedForHeader: false },
 });
 
 export const uploadLimiter = rateLimit({
@@ -59,6 +89,7 @@ export const uploadLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'rate_limited' },
+  validate: { xForwardedForHeader: false },
 });
 
 export const apiLimiter = rateLimit({
@@ -67,4 +98,5 @@ export const apiLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'rate_limited' },
+  validate: { xForwardedForHeader: false },
 });

@@ -5,7 +5,7 @@ import express from 'express';
 import { config } from './config.js';
 import './db.js';
 import { ensureInitialAdmin, loadUser, purgeExpiredSessions } from './auth.js';
-import { securityHeaders, csrfGuard, apiLimiter } from './security.js';
+import { securityHeaders, csrfGuard, apiLimiter, proxyHint } from './security.js';
 import { api } from './routes/api.js';
 import { serveUploads } from './uploads.js';
 import { attachSockets } from './game/sockets.js';
@@ -20,6 +20,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', config.trustProxy);
 app.use(securityHeaders);
+app.use(proxyHint);
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 

@@ -94,7 +94,32 @@ quiz.example.com {
 }
 ```
 
-Then set `COOKIE_SECURE=true`, `TRUST_PROXY=1` and `PUBLIC_URL=https://quiz.example.com`. Proxies forward WebSockets automatically; with nginx, add the usual `Upgrade`/`Connection` headers.
+Then set **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.example.com`** and `COOKIE_SECURE=true`. Both `TRUST_PROXY` and `PUBLIC_URL` are needed behind a proxy: without them the app refuses the browser's realtime connection, because the address it sees differs from the one in the browser.
+
+An nginx example (WebSocket support included):
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 1h;
+}
+```
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| The page keeps loading, or shows "Can't connect to the quiz", and the log says *Refused a request from …* | The app runs behind a reverse proxy that rewrites the host name. Set `PUBLIC_URL` to the address in the browser's address bar and `TRUST_PROXY=1`. |
+| The log says *Requests arrive through a reverse proxy … TRUST_PROXY is not set* | Set `TRUST_PROXY=1`. |
+| Login fails with "Security check failed" | Same cause as the first row: set `PUBLIC_URL` and `TRUST_PROXY=1`. |
+| Phones can't open the QR code link | `PUBLIC_URL` is missing or points to `localhost`. Set it to an address the phones can reach. |
+| Login works but you are logged out immediately | `COOKIE_SECURE=true` while the site is served over plain HTTP. Use `auto` or serve over HTTPS. |
 
 ## Security
 

@@ -62,7 +62,22 @@ quiz.jouwdomein.nl {
 }
 ```
 
-Zet daarna `COOKIE_SECURE=true`, `TRUST_PROXY=1` en `PUBLIC_URL=https://quiz.jouwdomein.nl`.
+Zet daarna **`TRUST_PROXY=1`**, **`PUBLIC_URL=https://quiz.jouwdomein.nl`** en `COOKIE_SECURE=true`. Achter een proxy zijn `TRUST_PROXY` en `PUBLIC_URL` allebei nodig. Zonder deze twee weigert de app de realtime verbinding van de browser: het adres dat de app ziet wijkt dan af van het adres in de adresbalk. De pagina toont dan "Geen verbinding" en de serverlogs zeggen precies wat je moet instellen.
+
+Gebruik je nginx, geef dan de host en WebSockets door:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 1h;
+}
+```
 
 ## Publiceren op Docker Hub
 
