@@ -1,6 +1,6 @@
 {
   "name": "awesomequiz",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Realtime multiplayer quiz app with admin backend, presenter mode and mobile play.",
   "private": true,
   "type": "module",

@@ -233,6 +233,19 @@ test('players can join over HTTP long-polling (proxies without WebSocket support
   p.close();
 });
 
+test('pages load scripts from versioned, long-cacheable asset URLs', async () => {
+  const html = await (await fetch(`${BASE}/admin`)).text();
+  const src = html.match(/src="(\/assets\/[^"]+\/js\/admin\.js)"/)?.[1];
+  assert.ok(src, 'admin.js is referenced through /assets/<build>/');
+  const res = await fetch(BASE + src);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('cache-control'), /immutable/);
+  // Relative module imports resolve under the same versioned path.
+  assert.equal((await fetch(BASE + src.replace('admin.js', 'imageEditor.js'))).status, 200);
+  // HTML itself is never cached, so a new release is picked up immediately.
+  assert.equal((await fetch(`${BASE}/admin`)).headers.get('cache-control'), 'no-store');
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });
