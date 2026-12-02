@@ -47,6 +47,22 @@ docker compose logs awesomequiz   # shows the admin password if you did not set 
 - **6 colour themes**: Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black). Pick a default theme under **Settings → Appearance**, or override it per quiz under **Quiz settings**.
 - **Custom logo**: under **Settings → Appearance → Logo** you can upload your own logo (PNG, JPG, GIF or WebP, max 5 MB; a PNG with a transparent background works best). It replaces the built-in logo in the admin, on the presentation screen, on the phones and in the browser tab. You choose whether the app name stays next to it; **Restore default logo** brings the original back.
 
+### Images: crop and optimise while uploading
+
+Choosing, dropping or pasting an image opens an editor:
+- **Crop** to 16:9, 4:3, 1:1 or the original ratio.
+- **Drag** to position the image within the frame.
+- **Zoom** with the slider, scroll wheel or a pinch.
+- **Rotate** in 90° steps.
+
+The browser then scales the image down to the size it is shown at and saves it as WebP. A 4 MB phone photo typically becomes 150–300 kB, and metadata such as GPS location is removed. Originals up to 40 MB are accepted.
+
+- Question images can be re-cropped later with **Crop**. This also shrinks images that were uploaded before this feature existed.
+- Covers are cropped to 16:9 and profile photos to a square.
+- Logos keep their transparency.
+- Animated GIFs are uploaded unchanged so they keep moving.
+- Question images are preloaded during the question's announcement, so they appear immediately.
+
 ### Intermission screens
 
 Use **Add question → Intermission** (or the question type on the right in the editor) to add a screen between questions with a title and, optionally, text and an image. Handy for announcing a round or topic. An intermission stays on screen until you click *Next*. It is not counted in the question numbering ("Question 3 of 10") and awards no points. Players also see it on their phones.

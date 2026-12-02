@@ -4,7 +4,7 @@
 
 - 🎤 **Presenter mode**: a welcome screen with a big game PIN and QR code, countdowns, live answer counts, answer distribution, scoreboards and a podium with confetti
 - 📱 **Play on any phone**: scan the QR code or enter the 6-digit PIN. Nothing to install. Faster correct answers score more points.
-- 🛠️ **Quiz editor**: multiple choice and true/false questions, images, time limits, double points, and intermission screens to announce rounds. Changes save automatically.
+- 🛠️ **Quiz editor**: multiple choice and true/false questions, images (cropped and optimised in the browser while uploading), time limits, double points, and intermission screens to announce rounds. Changes save automatically.
 - 🎨 **Make it yours**: your own logo and app name, 6 colour themes (including yellow/black), English and Dutch (per quiz), and optionally the quiz master's name and photo on the welcome screen
 - 👥 **Multiple quiz masters** with their own quizzes, an admin role, and a history of results
 - 🔒 **Secure by default**: hardened, non-root, read-only container. Details are under *Security* below.

@@ -1,10 +1,63 @@
 import {
   h, mount, icon, t, errorText, api, ApiError, applyTheme, setLang, loadPublicSettings, toast, modal,
-  confirmDialog, debounce, brand, tIn, setBranding, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
+  confirmDialog, debounce, brand, tIn, setBranding, formatBytes, formatDate, relativeTime, formatNumber, ANSWER_STYLES, decorateBackground,
 } from './lib.js';
 
 const app = document.getElementById('app');
 const LANG_NAMES = { nl: 'Nederlands', en: 'English' };
+
+// ---------- images: crop / optimise in the browser before uploading ----------
+const IMAGE_PRESETS = {
+  question: { aspects: ['16:9', '4:3', '1:1', 'original'], aspect: '16:9', maxWidth: 1600, maxHeight: 1200 },
+  cover: { aspects: ['16:9'], maxWidth: 1280, maxHeight: 720 },
+  logo: { aspects: ['original', '1:1', '16:9'], aspect: 'original', maxWidth: 1024, maxHeight: 320, transparent: true },
+  avatar: { aspects: ['1:1'], maxWidth: 512, maxHeight: 512 },
+};
+const MAX_ORIGINAL_BYTES = 40 * 1024 * 1024; // originals are processed locally; uploads stay small
+
+async function uploadBlob(blob, name) {
+  const fd = new FormData();
+  fd.append('image', blob, name);
+  return (await api('POST', '/uploads', fd)).url;
+}
+
+/**
+ * Open the image editor for a picked file (or an already uploaded image URL), then upload the result.
+ * Returns the new image URL, or null when cancelled.
+ */
+async function editAndUpload(source, preset, { onBusy } = {}) {
+  const keepGif = preset === 'question' || preset === 'cover';
+  if (source instanceof Blob) {
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(source.type)) { toast(errorText('unsupported_image'), 'error'); return null; }
+    if (source.type === 'image/gif' && keepGif) {
+      // Re-encoding would lose the animation, so GIFs are uploaded as they are.
+      if (source.size > 5 * 1024 * 1024) { toast(errorText('file_too_large'), 'error'); return null; }
+      onBusy?.(true);
+      try { toast(t('img.gifAsIs'), 'info'); return await uploadBlob(source, 'image.gif'); } finally { onBusy?.(false); }
+    }
+    if (source.size > MAX_ORIGINAL_BYTES) { toast(t('img.tooLarge'), 'error'); return null; }
+  }
+  const { editImage } = await import('./imageEditor.js');
+  let result;
+  try {
+    result = await editImage(source, { ...IMAGE_PRESETS[preset], title: t(source instanceof Blob ? 'img.title' : 'img.titleEdit') });
+  } catch {
+    toast(errorText('unsupported_image'), 'error');
+    return null;
+  }
+  if (!result) return null;
+  onBusy?.(true);
+  try {
+    const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }[result.blob.type] || 'img';
+    const url = await uploadBlob(result.blob, `image.${ext}`);
+    if (result.originalBytes && result.originalBytes > result.bytes * 1.1) {
+      toast(t('img.optimized', { from: formatBytes(result.originalBytes), to: formatBytes(result.bytes) }), 'success');
+    }
+    return url;
+  } finally {
+    onBusy?.(false);
+  }
+}
 
 /** Round profile picture, or the first letter of the name when there is no photo. */
 function userAvatar(user, cls = '') {
@@ -20,25 +73,6 @@ function refreshSidebarUser() {
   if (name) name.textContent = state.user.displayName || state.user.username;
 }
 
-/** Square-crop and downscale a photo in the browser. Re-encoding also strips EXIF data (e.g. GPS location). */
-function squareImage(file, size = 512) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = Math.min(size, side);
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('encode'))), 'image/jpeg', 0.88);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new ApiError(400, { error: 'unsupported_image' })); };
-    img.src = url;
-  });
-}
 const state = { user: null, settings: null, publicSettings: null, meta: null };
 let cleanup = null; // called when leaving a route
 
@@ -450,32 +484,33 @@ async function renderEditor(id) {
     text.value = q.text;
     requestAnimationFrame(() => autoGrow(text));
 
-    const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => e.target.files[0] && upload(e.target.files[0]) });
+    const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(f); } });
     const media = h('div.media-drop', {
       class: q.image ? 'has-image' : '',
       tabindex: '0', role: 'button', 'aria-label': t('editor.addImage'),
-      onclick: (e) => { if (!e.target.closest('.media-remove')) fileInput.click(); },
+      onclick: (e) => { if (!e.target.closest('.media-tools')) fileInput.click(); },
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } },
       ondragover: (e) => { e.preventDefault(); media.classList.add('over'); },
       ondragleave: () => media.classList.remove('over'),
       ondrop: (e) => { e.preventDefault(); media.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) upload(f); },
     },
     q.image
-      ? [h('img', { src: q.image, alt: '' }), h('button.media-remove.btn.btn-white.btn-sm', { type: 'button', onclick: () => { q.image = null; changed(); drawCanvas(); drawList(); } }, icon('trash'), t('editor.removeImage'))]
+      ? [h('img', { src: q.image, alt: '', decoding: 'async' }), h('div.media-tools',
+        h('button.btn.btn-white.btn-sm', { type: 'button', onclick: () => upload(q.image) }, icon('crop'), t('img.crop')),
+        h('button.media-remove.btn.btn-white.btn-sm', { type: 'button', onclick: () => { q.image = null; changed(); drawCanvas(); drawList(); } }, icon('trash'), t('editor.removeImage')))]
       : h('div.media-empty', h('span.media-ic', icon('image')), h('strong', t('editor.addImage')), h('span', t('editor.imageHint'))),
     fileInput);
 
-    async function upload(file) {
-      if (file.size > 5 * 1024 * 1024) return toast(errorText('file_too_large'), 'error');
-      const fd = new FormData();
-      fd.append('image', file);
-      media.classList.add('uploading');
+    /** `source` is a picked File, or the URL of the current image to re-crop it. */
+    async function upload(source) {
       try {
-        const { url } = await api('POST', '/uploads', fd);
+        const url = await editAndUpload(source, 'question', { onBusy: (b) => media.classList.toggle('uploading', b) });
+        if (!url) return;
         q.image = url;
         changed();
         drawCanvas();
-      } catch (e) { handleError(e); media.classList.remove('uploading'); }
+        drawList();
+      } catch (e) { handleError(e); }
     }
     canvas._upload = upload;
 
@@ -631,18 +666,24 @@ async function renderEditor(id) {
     }, label)));
     let cover = quiz.coverImage;
     const coverPrev = h('div.cover-preview');
-    const drawCover = () => mount(coverPrev, cover ? [h('img', { src: cover, alt: '' }), h('button.btn.btn-white.btn-sm', { type: 'button', onclick: () => { cover = null; drawCover(); } }, icon('trash'))] : h('span.muted', t('editor.noCover')));
-    drawCover();
+    const pickCover = async (source) => {
+      try {
+        const url = await editAndUpload(source, 'cover', { onBusy: (b) => coverPrev.classList.toggle('busy', b) });
+        if (url) { cover = url; drawCover(); }
+      } catch (ex) { handleError(ex); }
+    };
+    const coverActions = h('div.cover-actions');
+    const drawCover = () => {
+      mount(coverPrev, cover ? [h('img', { src: cover, alt: '' }), h('button.btn.btn-white.btn-sm', { type: 'button', title: t('editor.removeImage'), 'aria-label': t('editor.removeImage'), onclick: () => { cover = null; drawCover(); } }, icon('trash'))] : h('span.muted', t('editor.noCover')));
+      mount(coverActions,
+        h('button.btn.btn-ghost', { type: 'button', onclick: () => coverInput.click() }, icon('image'), t('editor.chooseImage')),
+        cover ? h('button.btn.btn-ghost', { type: 'button', onclick: () => pickCover(cover) }, icon('crop'), t('img.crop')) : null);
+    };
     const coverInput = h('input', {
       type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true,
-      onchange: async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        const fd = new FormData();
-        fd.append('image', f);
-        try { cover = (await api('POST', '/uploads', fd)).url; drawCover(); } catch (ex) { handleError(ex); }
-      },
+      onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) pickCover(f); },
     });
+    drawCover();
     modal({
       title: t('editor.quizSettings'),
       wide: true,
@@ -650,7 +691,7 @@ async function renderEditor(id) {
         h('div.field', h('label', t('editor.description')), desc),
         h('div.field', h('span.label', icon('globe'), t('editor.language')), langSeg, h('span.hint', t('editor.languageHint'))),
         h('div.field', h('span.label', icon('users'), t('editor.welcomeScreen')), showHostSwitch, h('span.hint', t('editor.showHostHint')), hostPreview),
-        h('div.field', h('span.label', t('editor.cover')), h('div.cover-row', coverPrev, h('button.btn.btn-ghost', { type: 'button', onclick: () => coverInput.click() }, icon('image'), t('editor.chooseImage')), coverInput)),
+        h('div.field', h('span.label', t('editor.cover')), h('div.cover-row', coverPrev, coverActions, coverInput)),
         h('div.field', h('span.label', t('editor.theme')), themes)),
       actions: [
         { label: t('common.cancel') },
@@ -830,7 +871,7 @@ async function renderSettings() {
 
 /** Custom logo: upload, restore the built-in logo, and whether the app name stays next to it. */
 function logoBlock(s, disabled) {
-  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => e.target.files[0] && upload(e.target.files[0]) });
+  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(f); } });
   const wrap = h('div.logo-block');
 
   async function save(patch) {
@@ -842,12 +883,10 @@ function logoBlock(s, disabled) {
     renderSettings(); // re-renders the sidebar with the new logo
   }
   async function upload(file) {
-    if (file.size > 5 * 1024 * 1024) return toast(errorText('file_too_large'), 'error');
-    wrap.classList.add('busy');
     try {
-      const fd = new FormData();
-      fd.append('image', file);
-      const { url } = await api('POST', '/uploads', fd);
+      const url = await editAndUpload(file, 'logo', { onBusy: (b) => wrap.classList.toggle('busy', b) });
+      if (!url) return;
+      wrap.classList.add('busy');
       await save({ logo: url });
       toast(t('settings.logoSaved'), 'success');
     } catch (e) { handleError(e); wrap.classList.remove('busy'); }
@@ -876,7 +915,7 @@ function logoBlock(s, disabled) {
 
 function profilePhotoRow() {
   const wrap = h('div.photo-row');
-  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => e.target.files[0] && upload(e.target.files[0]) });
+  const input = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(f); } });
 
   async function save(avatar) {
     const r = await api('PUT', '/auth/profile', { avatar });
@@ -885,15 +924,12 @@ function profilePhotoRow() {
     draw();
   }
   async function upload(file) {
-    if (file.size > 15 * 1024 * 1024) return toast(errorText('file_too_large'), 'error');
-    wrap.classList.add('busy');
     try {
-      const fd = new FormData();
-      fd.append('image', await squareImage(file), 'avatar.jpg');
-      const { url } = await api('POST', '/uploads', fd);
+      const url = await editAndUpload(file, 'avatar', { onBusy: (b) => wrap.classList.toggle('busy', b) });
+      if (!url) return;
       await save(url);
       toast(t('settings.photoSaved'), 'success');
-    } catch (e) { handleError(e); } finally { wrap.classList.remove('busy'); input.value = ''; }
+    } catch (e) { handleError(e); } finally { wrap.classList.remove('busy'); }
   }
   function draw() {
     const has = !!state.user.avatar;

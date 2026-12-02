@@ -28,7 +28,10 @@ app.get('/healthz', (_req, res) => res.json({ ok: true, version: config.version 
 app.use('/api', apiLimiter, csrfGuard, loadUser, api);
 app.get('/uploads/:name', serveUploads);
 
-const staticOpts = { index: false, maxAge: config.isProd ? '1h' : 0 };
+// Scripts and styles are revalidated on every load (ETag -> 304 when unchanged): after an update
+// browsers never combine old and new JavaScript modules. Uploaded images have unique names and are
+// cached for a year (see uploads.js).
+const staticOpts = { index: false, maxAge: 0, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') };
 app.use('/fonts', express.static(path.join(root, 'node_modules/@fontsource-variable/nunito/files'), { maxAge: '30d' }));
 app.use(express.static(pub, staticOpts));
 

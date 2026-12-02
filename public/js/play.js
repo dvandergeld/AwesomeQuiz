@@ -1,5 +1,5 @@
 import {
-  h, mount, icon, t, errorText, applyTheme, setLang, loadPublicSettings, toast, brand, confetti, ordinal,
+  h, mount, icon, t, errorText, applyTheme, preloadImage, setLang, loadPublicSettings, toast, brand, confetti, ordinal,
   formatNumber, countUp, countdown, ANSWER_STYLES, decorateBackground,
 } from './lib.js';
 
@@ -169,6 +169,7 @@ function questionHeader(v) {
 }
 
 function renderIntro(v) {
+  preloadImage(v.question.image); // ready by the time the answers open
   const ring = h('div.intro-ring', h('span', '5'));
   shell(h('div.screen.center',
     questionHeader(v),

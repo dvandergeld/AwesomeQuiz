@@ -54,6 +54,9 @@ const ICONS = {
   check: '<path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
   x: '<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  minus: '<path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  rotate: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   play: '<path d="M7 4.5v15l13-7.5z"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/>',
@@ -192,7 +195,8 @@ export function modal({ title, body, actions = [], onClose, wide = false }) {
     prevFocus?.focus?.();
     onClose?.();
   };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  // Only the topmost dialog reacts to Escape (dialogs can be stacked, e.g. the image editor).
+  const onKey = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('.overlay')].pop() === overlay) close(); };
   const dialog = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div.modal-head', h('h2', title), h('button.icon-btn', { onclick: close, 'aria-label': t('common.close') }, icon('x'))),
     h('div.modal-body', body),
@@ -233,6 +237,25 @@ export function debounce(fn, ms) {
   const d = (...args) => { clearTimeout(tm); tm = setTimeout(() => fn(...args), ms); };
   d.flush = (...args) => { clearTimeout(tm); return fn(...args); };
   return d;
+}
+
+/** Start downloading and decoding an image in the background (e.g. during a question's intro). */
+const preloaded = new Map();
+export function preloadImage(src) {
+  if (!src || preloaded.has(src)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  img.decode?.().catch(() => {});
+  preloaded.set(src, img); // keep a reference so the decoded image stays in memory
+  if (preloaded.size > 30) preloaded.delete(preloaded.keys().next().value);
+}
+
+export function formatBytes(n) {
+  const nf = (v, d) => new Intl.NumberFormat(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: d }).format(v);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${nf(n / 1024, 0)} kB`;
+  return `${nf(n / 1024 / 1024, 1)} MB`;
 }
 
 export function formatNumber(n) {

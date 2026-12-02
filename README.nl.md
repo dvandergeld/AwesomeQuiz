@@ -48,6 +48,22 @@ Er zijn 6 kleurthema's: Aurora, Oceaan, Zonsondergang, Woud, Middernacht en Homm
 
 Onder **Instellingen → Uiterlijk → Logo** upload je een eigen logo (PNG, JPG, GIF of WebP, max 5 MB; een PNG met transparante achtergrond werkt het best). Het logo vervangt het standaardlogo in het beheer, op het presentatiescherm, op de telefoons en in het browsertabblad. Je kiest zelf of de app-naam ernaast blijft staan, en met **Standaardlogo herstellen** ga je terug naar het standaardlogo.
 
+### Afbeeldingen: bijsnijden en optimaliseren bij het uploaden
+
+Kies, sleep of plak je een afbeelding, dan opent een editor:
+- **Bijsnijden** in 16:9, 4:3, 1:1 of de originele verhouding.
+- **Verslepen** om de afbeelding binnen het kader uit te lijnen.
+- **Zoomen** met de schuifbalk, het scrollwiel of door te knijpen.
+- **Draaien** in stappen van 90°.
+
+De browser verkleint de afbeelding daarna naar het formaat waarop hij getoond wordt en slaat hem op als WebP. Een telefoonfoto van 4 MB wordt meestal 150–300 kB, en metadata zoals de GPS-locatie verdwijnt. Originelen tot 40 MB zijn toegestaan.
+
+- Afbeeldingen bij vragen kun je later opnieuw bijsnijden met **Bijsnijden**. Zo maak je ook eerder geüploade, zware afbeeldingen alsnog kleiner.
+- Omslagafbeeldingen worden 16:9 en profielfoto's vierkant.
+- Logo's behouden hun transparantie.
+- Geanimeerde GIF's worden ongewijzigd geüpload, zodat ze blijven bewegen.
+- De afbeelding van een vraag wordt al geladen tijdens de aankondiging van die vraag, zodat hij direct zichtbaar is.
+
 ### Tussenschermen
 
 Via **Vraag toevoegen → Tussenscherm** (of het vraagtype rechts in de editor) voeg je tussen de vragen een scherm toe met een titel en optioneel tekst en een afbeelding. Handig om een ronde of onderwerp aan te kondigen. Een tussenscherm blijft staan tot je op *Volgende* klikt, het telt niet mee in de vraagnummering ("Vraag 3 van 10") en het levert geen punten op. De spelers zien de titel ook op hun telefoon.

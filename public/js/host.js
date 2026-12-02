@@ -1,5 +1,5 @@
 import {
-  h, mount, icon, t, errorText, applyTheme, setLang, getLang, loadPublicSettings, toast, brand, confetti, formatNumber,
+  h, mount, icon, t, errorText, applyTheme, preloadImage, setLang, getLang, loadPublicSettings, toast, brand, confetti, formatNumber,
   countUp, countdown, ANSWER_STYLES, decorateBackground, confirmDialog,
 } from './lib.js';
 import { sounds } from './sounds.js';
@@ -174,6 +174,7 @@ function renderIntro(v, key) {
   renderedKey = key;
   sounds.whoosh();
   const q = v.question;
+  preloadImage(q.image); // ready by the time the answers open
   const bar = h('div.intro-bar', h('i'));
   mount(app, h('div.intro',
     topBar(),
