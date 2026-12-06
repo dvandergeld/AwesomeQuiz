@@ -240,7 +240,7 @@ function rankLine(v) {
   if (!v.rank) return null;
   return h('div.rank-line',
     h('p.rank-big', t('play.rankPlace', { rank: ordinal(v.rank) })),
-    v.behind ? h('p.rank-behind', t('play.behind', { gap: formatNumber(v.behind.gap), name: v.behind.nickname }))
+    v.behind ? h('p.rank-behind', t(v.behind.gap === 0 ? 'play.tied' : v.behind.gap === 1 ? 'play.behindOne' : 'play.behind', { gap: formatNumber(v.behind.gap), name: v.behind.nickname }))
       : v.rank === 1 ? h('p.rank-behind', t('play.leading')) : null);
 }
 

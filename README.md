@@ -2,11 +2,40 @@
 
 **English** · [Nederlands](README.nl.md)
 
+<p align="center">
+  <img src="docs/screenshots/presenter-lobby.webp" alt="Presenter welcome screen with the game PIN, QR code, quiz master and the players who joined" width="900">
+</p>
+
 A self-hosted, realtime multiplayer quiz app in a single container. The quiz master creates quizzes in the browser and presents them on a laptop or projector; players join with their phones.
 
 - **Admin** (`/admin`): log in, create quizzes (with images and intermission screens), settings (language, theme, logo, gameplay), users and history
 - **Presenter mode** (`/host/<id>`): welcome screen with PIN and QR code, questions with a countdown, answer distribution, scoreboard and podium
 - **Players** (`/`): join via link, QR code or the single-use 6-digit game PIN. Correct answers score more points the faster you answer.
+
+## Screenshots
+
+### Presenter mode (laptop or projector)
+
+<table>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-question.webp" alt="Question with countdown and live answer count"><br><sub>Question with countdown and live answer count</sub></td><td width="50%"><img src="docs/screenshots/presenter-reveal.webp" alt="Answer distribution and the correct answer"><br><sub>Answer distribution and the correct answer</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-scoreboard.webp" alt="Scoreboard with rank changes"><br><sub>Scoreboard with rank changes</sub></td><td width="50%"><img src="docs/screenshots/presenter-podium.webp" alt="Podium with confetti"><br><sub>Podium with confetti</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-intermission.webp" alt="Intermission screen to announce a round"><br><sub>Intermission screen to announce a round</sub></td><td></td></tr>
+</table>
+
+### On the players' phones
+
+<p align="center"><img src="docs/screenshots/phones.webp" alt="Join with the PIN (or scan the QR code) · lobby · answer · instant feedback with points and rank · final result"><br><sub>Join with the PIN (or scan the QR code) · lobby · answer · instant feedback with points and rank · final result</sub></p>
+
+### Admin
+
+<table>
+  <tr><td width="50%"><img src="docs/screenshots/admin-dashboard.webp" alt="Your quizzes, with a running game you can resume"><br><sub>Your quizzes, with a running game you can resume</sub></td><td width="50%"><img src="docs/screenshots/admin-editor.webp" alt="Quiz editor with images, question types, time limits and points"><br><sub>Quiz editor with images, question types, time limits and points</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/admin-image-editor.webp" alt="Crop, position and optimise images while uploading"><br><sub>Crop, position and optimise images while uploading</sub></td><td width="50%"><img src="docs/screenshots/admin-settings.webp" alt="Settings: name, language, logo and themes"><br><sub>Settings: name, language, logo and themes</sub></td></tr>
+</table>
+
+### Six themes
+
+<p align="center"><img src="docs/screenshots/themes.webp" alt="Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black)"><br><sub>Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black)</sub></p>
 
 ## Quick start with Docker
 

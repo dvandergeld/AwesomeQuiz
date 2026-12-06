@@ -2,11 +2,40 @@
 
 [English](README.md) · **Nederlands**
 
+<p align="center">
+  <img src="docs/screenshots/presenter-lobby.webp" alt="Welkomstscherm van de presentatie met game-PIN, QR-code, quizmaster en de spelers die meedoen" width="900">
+</p>
+
 Een zelf te hosten, realtime multiplayer-quizapp in één container. De quizmaster maakt quizzen in de browser en presenteert ze op een laptop of beamer. Deelnemers spelen mee op hun telefoon.
 
 - **Beheer** (`/admin`): inloggen, quizzen maken (met afbeeldingen), instellingen (taal, thema, spelverloop), gebruikers en geschiedenis
 - **Presentatiemodus** (`/host/<id>`): welkomstscherm met PIN en QR-code, vragen met afteltimer, antwoordverdeling, tussenstand en podium
 - **Spelers** (`/`): meedoen via link, QR-code of de eenmalige 6-cijferige game-PIN. Een goed antwoord levert meer punten op naarmate je sneller antwoordt.
+
+## Screenshots
+
+### Presentatiemodus (laptop of beamer)
+
+<table>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-question.webp" alt="Vraag met afteltimer en live aantal antwoorden"><br><sub>Vraag met afteltimer en live aantal antwoorden</sub></td><td width="50%"><img src="docs/screenshots/presenter-reveal.webp" alt="Antwoordverdeling en het juiste antwoord"><br><sub>Antwoordverdeling en het juiste antwoord</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-scoreboard.webp" alt="Tussenstand met stijgers en dalers"><br><sub>Tussenstand met stijgers en dalers</sub></td><td width="50%"><img src="docs/screenshots/presenter-podium.webp" alt="Podium met confetti"><br><sub>Podium met confetti</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/presenter-intermission.webp" alt="Tussenscherm om een ronde aan te kondigen"><br><sub>Tussenscherm om een ronde aan te kondigen</sub></td><td></td></tr>
+</table>
+
+### Op de telefoons van de spelers
+
+<p align="center"><img src="docs/screenshots/phones.webp" alt="Meedoen met de PIN (of de QR-code scannen) · lobby · antwoorden · direct resultaat met punten en positie · eindstand"><br><sub>Meedoen met de PIN (of de QR-code scannen) · lobby · antwoorden · direct resultaat met punten en positie · eindstand</sub></p>
+
+### Beheer
+
+<table>
+  <tr><td width="50%"><img src="docs/screenshots/admin-dashboard.webp" alt="Je quizzen, met een lopend spel dat je kunt hervatten"><br><sub>Je quizzen, met een lopend spel dat je kunt hervatten</sub></td><td width="50%"><img src="docs/screenshots/admin-editor.webp" alt="Quiz-editor met afbeeldingen, vraagtypes, tijdslimieten en punten"><br><sub>Quiz-editor met afbeeldingen, vraagtypes, tijdslimieten en punten</sub></td></tr>
+  <tr><td width="50%"><img src="docs/screenshots/admin-image-editor.webp" alt="Afbeeldingen bijsnijden, uitlijnen en optimaliseren bij het uploaden"><br><sub>Afbeeldingen bijsnijden, uitlijnen en optimaliseren bij het uploaden</sub></td><td width="50%"><img src="docs/screenshots/admin-settings.webp" alt="Instellingen: naam, taal, logo en thema's"><br><sub>Instellingen: naam, taal, logo en thema's</sub></td></tr>
+</table>
+
+### Zes thema's
+
+<p align="center"><img src="docs/screenshots/themes.webp" alt="Aurora, Oceaan, Zonsondergang, Woud, Middernacht en Hommel (geel/zwart)"><br><sub>Aurora, Oceaan, Zonsondergang, Woud, Middernacht en Hommel (geel/zwart)</sub></p>
 
 ## Snel starten met Docker
 

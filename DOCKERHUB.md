@@ -1,5 +1,7 @@
 # AwesomeQuiz
 
+![Presenter welcome screen with the game PIN, QR code, quiz master and the players who joined](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-lobby.webp)
+
 **A realtime multiplayer quiz app you host yourself.** Show the questions on a laptop or projector; everyone plays along on their own phone. One container, no external services, no accounts for players.
 
 - 🎤 **Presenter mode**: a welcome screen with a big game PIN and QR code, countdowns, live answer counts, answer distribution, scoreboards and a podium with confetti
@@ -12,6 +14,40 @@
 Supported platforms: `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi 4/5, Apple Silicon).
 
 ---
+
+## Screenshots
+
+**Presenter mode**: question with countdown and live answer count
+
+![Question on the presenter screen](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-question.webp)
+
+**Answer distribution** and the correct answer
+
+![Answer distribution](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-reveal.webp)
+
+**On the players' phones**: join · lobby · answer · instant feedback · final result
+
+![Player screens on phones](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/phones.webp)
+
+**Quiz editor** with images, question types, time limits and points
+
+![Quiz editor](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/admin-editor.webp)
+
+**Image editor**: crop, position and optimise images while uploading
+
+![Image editor](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/admin-image-editor.webp)
+
+**Scoreboard** and **podium**
+
+![Scoreboard](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-scoreboard.webp)
+
+![Podium](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-podium.webp)
+
+**Six themes**: Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black)
+
+![Six colour themes](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/themes.webp)
+
+More screenshots on [GitHub](https://github.com/dvandergeld/AwesomeQuiz#screenshots).
 
 ## Quick start
 

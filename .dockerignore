@@ -7,3 +7,4 @@ test
 Dockerfile
 docker-compose.yml
 .github
+docs
