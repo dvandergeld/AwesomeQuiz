@@ -246,6 +246,20 @@ test('pages load scripts from versioned, long-cacheable asset URLs', async () =>
   assert.equal((await fetch(`${BASE}/admin`)).headers.get('cache-control'), 'no-store');
 });
 
+test('server stats are available to administrators only', async () => {
+  const r = await api('GET', '/admin/stats');
+  assert.equal(r.status, 200);
+  assert.equal(typeof r.body.cpuPercent, 'number');
+  assert.ok(r.body.memory.rssMB > 0);
+  assert.equal(typeof r.body.eventLoopDelayMs.p99, 'number');
+  assert.equal(typeof r.body.players, 'number');
+  await api('POST', '/users', { username: 'statshost', password: 'stats-host-pass-1', role: 'host' });
+  const login = await api('POST', '/auth/login', { username: 'statshost', password: 'stats-host-pass-1' }, { 'X-Forwarded-For': '198.51.100.21' });
+  const hostCookie = login.res.headers.get('set-cookie').split(';')[0];
+  assert.equal((await api('GET', '/admin/stats', null, { cookie: hostCookie })).status, 403);
+  assert.equal((await fetch(`${BASE}/api/admin/stats`)).status, 401);
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });

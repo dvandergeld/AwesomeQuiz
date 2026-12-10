@@ -181,6 +181,43 @@ Then recreate the container. A restart alone keeps the old image. In Portainer, 
 - Roles: an **administrator** manages users and settings; a **quiz master** only sees their own quizzes
 - The Docker container runs as non-root with a read-only filesystem, no Linux capabilities and `no-new-privileges`. npm is removed from the runtime image.
 
+## Load testing
+
+The image includes a tool that simulates many players playing a complete game against your server (joining, answering every question, scoreboard and podium). It reports response times as well as the server's CPU, memory and event loop delay. Run it from **another computer** than the server, so the simulated players do not compete with the server for CPU:
+
+```bash
+docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
+  tools/loadtest.mjs --url https://quiz.example.com --username admin --password 'your-password' --players 200
+```
+
+| Option | Default | |
+|---|---|---|
+| `--players` | `50` | number of simulated players |
+| `--questions` | `3` | questions to play |
+| `--join-rate` | `5` | players joining per second (the server allows 400 joins per minute from one IP address, so stay at 6 or below) |
+| `--answer-time` | `8` | players answer at a random moment within this many seconds |
+| `--transport` | `auto` | `auto` (like browsers), `websocket` or `polling` |
+| `--keep` | | keep the temporary test quiz |
+
+- The tool creates a temporary quiz called *Load test* and deletes it afterwards. The finished game stays visible under **History**.
+- A game allows 200 players by default. To test more, set `MAX_PLAYERS` on the server first.
+- Use an administrator account, otherwise the server figures (CPU, memory) are not shown.
+- Run it outside quiz evenings: it uses your server for real.
+
+**How to read the results:**
+- Response times under ~250 ms feel instant; under ~1 s is fine for a quiz.
+- An event loop delay (p99) above ~100 ms, or CPU close to 100 %, means the server is at its limit.
+
+**Reference results** (version 1.3.0, server and simulated players on the same 4-core machine, 3 questions):
+
+| Players | Result on all phones (95%) | Longest server pause | CPU peak (one core) | Memory |
+|---:|---:|---:|---:|---:|
+| 200 | 12 ms | 20 ms | 8 % | 85 MB |
+| 500 | 23 ms | 31 ms | 8 % | 117 MB |
+| 1000 | 57 ms | 59 ms | 13 % | 128 MB |
+
+On a small cloud server (1 vCPU, 512 MB) the app itself has plenty of headroom for hundreds of players. In practice, the venue's Wi-Fi and the reverse proxy are more likely to be the limit than the app.
+
 ## Publishing to Docker Hub
 
 The workflow `.github/workflows/docker-publish.yml` builds the image for `linux/amd64` and `linux/arm64`, pushes it to Docker Hub and updates the description there (from `DOCKERHUB.md`).

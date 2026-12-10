@@ -10,7 +10,8 @@ import {
   sanitizeQuizInput, quizIssues, loadQuiz, listQuizzes, createQuiz, updateQuiz, deleteQuiz, getQuizRow,
   canAccessQuiz, TIME_LIMITS, LIMITS,
 } from '../quizzes.js';
-import { createGame, activeGamesForHost } from '../game/manager.js';
+import { createGame, activeGamesForHost, liveStats } from '../game/manager.js';
+import { serverStats } from '../stats.js';
 import { config } from '../config.js';
 
 export const api = express.Router();
@@ -197,6 +198,9 @@ api.put('/settings', requireAdmin, (req, res) => {
   }
   res.json({ settings: saveSettings(out) });
 });
+
+// ---------- server health (admin) ----------
+api.get('/admin/stats', requireAdmin, (_req, res) => res.json(serverStats({ ...liveStats(), version: config.version })));
 
 // ---------- users (admin) ----------
 api.get('/users', requireAdmin, (_req, res) => {

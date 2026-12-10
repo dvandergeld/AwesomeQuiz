@@ -37,6 +37,7 @@ COPY --from=deps --chown=root:root /app/node_modules ./node_modules
 COPY --chown=root:root package.json ./
 COPY --chown=root:root src ./src
 COPY --chown=root:root public ./public
+COPY --chown=root:root tools ./tools
 
 # The version is stored as a file inside the image, not as an environment variable: tools such as
 # Portainer copy a container's environment when recreating it, which would keep an old version number.

@@ -152,6 +152,43 @@ docker pull dvandergeld/awesomequiz:latest
 
 Maak daarna de container opnieuw aan. Alleen herstarten houdt de oude image vast. In Portainer gebruik je **Recreate** met **Re-pull image** aan. Database-migraties lopen automatisch bij het opstarten, en je data in `/data` blijft bewaard. De draaiende versie zie je onder **Instellingen → Over deze app**.
 
+## Stresstest
+
+De image bevat een tool die veel spelers simuleert die een volledig spel spelen tegen je server: meedoen, elke vraag beantwoorden, scorebord en podium. De tool meet de reactietijden en ook de CPU, het geheugen en de vertraging van de server. Draai hem vanaf **een andere computer** dan de server, zodat de gesimuleerde spelers niet met de server om CPU concurreren:
+
+```bash
+docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
+  tools/loadtest.mjs --url https://quiz.jouwdomein.nl --username admin --password 'je-wachtwoord' --players 200
+```
+
+| Optie | Standaard | |
+|---|---|---|
+| `--players` | `50` | aantal gesimuleerde spelers |
+| `--questions` | `3` | aantal vragen |
+| `--join-rate` | `5` | spelers die per seconde meedoen (de server staat 400 aanmeldingen per minuut per IP-adres toe, dus blijf op 6 of lager) |
+| `--answer-time` | `8` | spelers antwoorden op een willekeurig moment binnen dit aantal seconden |
+| `--transport` | `auto` | `auto` (zoals browsers), `websocket` of `polling` |
+| `--keep` | | de tijdelijke testquiz bewaren |
+
+- De tool maakt een tijdelijke quiz *Load test* aan en verwijdert die daarna weer. Het gespeelde spel blijft wel zichtbaar onder **Geschiedenis**.
+- Een spel staat standaard 200 spelers toe. Wil je met meer testen, stel dan eerst `MAX_PLAYERS` in op de server.
+- Gebruik een beheerdersaccount, anders ontbreken de servercijfers (CPU, geheugen).
+- Draai de test niet tijdens een quizavond: hij belast je server echt.
+
+**Zo lees je de uitkomst:**
+- Reactietijden onder ~250 ms voelen direct aan; onder ~1 seconde is prima voor een quiz.
+- Een vertraging van de server (p99) boven ~100 ms of een CPU rond 100% betekent dat de server aan zijn grens zit.
+
+**Referentiewaarden** (versie 1.3.0, server en gesimuleerde spelers op dezelfde machine met 4 kernen, 3 vragen):
+
+| Spelers | Uitslag op alle telefoons (95%) | Langste stilstand server | CPU-piek (één kern) | Geheugen |
+|---:|---:|---:|---:|---:|
+| 200 | 12 ms | 20 ms | 8% | 85 MB |
+| 500 | 23 ms | 31 ms | 8% | 117 MB |
+| 1000 | 57 ms | 59 ms | 13% | 128 MB |
+
+Op een kleine cloudserver (1 vCPU, 512 MB) heeft de app zelf ruim genoeg reserve voor honderden spelers. In de praktijk is eerder de wifi op de locatie of de reverse proxy de grens dan de app.
+
 ## Publiceren op Docker Hub
 
 De workflow `.github/workflows/docker-publish.yml` bouwt de image voor `linux/amd64` en `linux/arm64`, pusht hem naar Docker Hub en werkt daar de beschrijving bij (uit `DOCKERHUB.md`).

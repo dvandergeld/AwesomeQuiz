@@ -147,6 +147,17 @@ location / {
 }
 ```
 
+## Load testing
+
+Simulate many players against your own server and see response times, CPU and memory:
+
+```bash
+docker run --rm -it --entrypoint node __IMAGE__:latest \
+  tools/loadtest.mjs --url https://quiz.example.com --username admin --password 'your-password' --players 200
+```
+
+Run it from another computer than the server. A game allows 200 players by default (`MAX_PLAYERS`). Measured with 1000 simulated players, every phone received the results within 70 ms, using 13 % of one CPU core and 128 MB of memory. See the [GitHub README](https://github.com/dvandergeld/AwesomeQuiz#load-testing) for all options.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

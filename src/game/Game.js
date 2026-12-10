@@ -106,7 +106,8 @@ export class Game {
     };
     this.players.set(player.id, player);
     this.touch();
-    this.broadcast();
+    // Only the presenter needs to know; telling every player about every join is O(n²) messages.
+    this.queueHostUpdate();
     return { player };
   }
 
@@ -123,7 +124,7 @@ export class Game {
     player.socketId = socketId;
     player.connected = true;
     this.touch();
-    this.sendToHost();
+    this.queueHostUpdate();
     this.sendToPlayer(player);
   }
 
@@ -131,7 +132,7 @@ export class Game {
     for (const p of this.players.values()) {
       if (p.socketId === socketId) {
         p.connected = false;
-        this.sendToHost();
+        this.queueHostUpdate();
       }
     }
   }
@@ -142,7 +143,8 @@ export class Game {
     const free = AVATARS.filter((a) => !used.has(a));
     if (!free.length) return;
     player.avatar = free[crypto.randomInt(free.length)];
-    this.broadcast();
+    this.sendToPlayer(player);
+    this.queueHostUpdate();
   }
 
   kick(playerId) {
@@ -151,7 +153,7 @@ export class Game {
     this.players.delete(playerId);
     this.answers.delete(playerId);
     if (p.socketId) this.emit.disconnectPlayer(p.socketId, 'kicked');
-    this.broadcast();
+    this.queueHostUpdate();
   }
 
   // ---------- flow ----------
@@ -221,7 +223,7 @@ export class Game {
     this.answers.set(player.id, { index, elapsedMs });
     this.touch();
     this.sendToPlayer(player);
-    this.sendToHost();
+    this.queueHostUpdate();
     if (this.settings.autoAdvanceWhenAllAnswered) {
       const active = [...this.players.values()].filter((p) => p.connected);
       if (active.length > 0 && active.every((p) => this.answers.has(p.id))) {
@@ -271,6 +273,7 @@ export class Game {
 
   end() {
     this.clearTimer();
+    if (this.hostTimer) { clearTimeout(this.hostTimer); this.hostTimer = null; }
     if (!this.persisted && this.qIndex >= 0) this.persist();
     this.state = 'ended';
     this.broadcast();
@@ -355,7 +358,13 @@ export class Game {
     return base;
   }
 
-  playerView(player) {
+  /** Ranking + position lookup, computed once per broadcast instead of once per player. */
+  rankContext() {
+    const ranking = this.ranking();
+    return { ranking, index: new Map(ranking.map((p, i) => [p.id, i])) };
+  }
+
+  playerView(player, ctx = null) {
     const v = {
       state: this.state,
       quizTitle: this.quiz.title,
@@ -376,8 +385,8 @@ export class Game {
       v.result = player.last;
     }
     if (['reveal', 'leaderboard', 'podium', 'ended'].includes(this.state)) {
-      const ranking = this.ranking();
-      const idx = ranking.findIndex((p) => p.id === player.id);
+      const { ranking, index } = ctx || this.rankContext();
+      const idx = index.get(player.id) ?? -1;
       v.rank = idx + 1;
       v.playerCount = ranking.length;
       if (idx > 0) v.behind = { nickname: ranking[idx - 1].nickname, gap: ranking[idx - 1].score - player.score };
@@ -387,12 +396,25 @@ export class Game {
     return v;
   }
 
-  sendToHost() { this.emit.toHost(this.hostView()); }
+  sendToHost() {
+    if (this.hostTimer) { clearTimeout(this.hostTimer); this.hostTimer = null; }
+    this.emit.toHost(this.hostView());
+  }
 
-  sendToPlayer(p) { if (p.socketId && p.connected) this.emit.toPlayer(p.socketId, this.playerView(p)); }
+  /**
+   * Coalesce frequent presenter updates (joins, answers, disconnects) into at most one every 150 ms:
+   * with hundreds of players each update carries the whole player list.
+   */
+  queueHostUpdate() {
+    if (this.hostTimer) return;
+    this.hostTimer = setTimeout(() => { this.hostTimer = null; this.emit.toHost(this.hostView()); }, 150);
+  }
+
+  sendToPlayer(p, ctx) { if (p.socketId && p.connected) this.emit.toPlayer(p.socketId, this.playerView(p, ctx)); }
 
   broadcast() {
     this.sendToHost();
-    for (const p of this.players.values()) this.sendToPlayer(p);
+    const ctx = ['reveal', 'leaderboard', 'podium', 'ended'].includes(this.state) ? this.rankContext() : null;
+    for (const p of this.players.values()) this.sendToPlayer(p, ctx);
   }
 }

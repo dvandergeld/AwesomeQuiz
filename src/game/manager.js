@@ -60,6 +60,17 @@ export function activeGamesForHost(userId) {
     .map((g) => ({ id: g.id, pin: g.pin, quizTitle: g.quiz.title, state: g.state, players: g.players.size, createdAt: g.createdAt }));
 }
 
+/** Live counts for the admin stats endpoint. */
+export function liveStats() {
+  let players = 0;
+  let connected = 0;
+  for (const g of games.values()) {
+    players += g.players.size;
+    for (const p of g.players.values()) if (p.connected) connected += 1;
+  }
+  return { games: games.size, players, connectedPlayers: connected, sockets: ioRef?.engine?.clientsCount ?? 0 };
+}
+
 export function removeGame(game) {
   game.clearTimer();
   games.delete(game.id);

@@ -32,4 +32,6 @@ jobs:
           curl -fsS http://localhost:3000/ | grep -q '<main id="app"'
           docker exec aq sh -c 'whoami | grep -qx node'
           docker exec aq sh -c '! command -v npm'
+          # The bundled load test tool works from the image: 25 simulated players play one question.
+          docker run --rm --network host --entrypoint node awesomequiz:ci tools/loadtest.mjs --url http://localhost:3000 --password ci-password-123 --players 25 --questions 1 --join-rate 25 --answer-time 2
           docker logs aq
