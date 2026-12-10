@@ -60,6 +60,22 @@ export function activeGamesForHost(userId) {
     .map((g) => ({ id: g.id, pin: g.pin, quizTitle: g.quiz.title, state: g.state, players: g.players.size, createdAt: g.createdAt }));
 }
 
+/** All running games, for the Server status page (administrators). */
+export function allActiveGames() {
+  return [...games.values()]
+    .filter((g) => g.state !== 'ended')
+    .map((g) => ({
+      quizTitle: g.quiz.title,
+      hostName: g.host?.name || null,
+      state: g.state,
+      question: g.qIndex >= 0 ? g.questionNumber : 0,
+      total: g.total,
+      players: g.players.size,
+      connected: [...g.players.values()].filter((p) => p.connected).length,
+      createdAt: g.createdAt,
+    }));
+}
+
 /** Live counts for the admin stats endpoint. */
 export function liveStats() {
   let players = 0;

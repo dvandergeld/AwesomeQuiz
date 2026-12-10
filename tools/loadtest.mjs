@@ -280,7 +280,28 @@ async function main() {
   console.log(`\nErrors: ${errList.length ? errList.map(([k, v]) => `${k} ×${v}`).join(', ') : 'none'}`);
   console.log('\nHow to read this: response times under ~250 ms feel instant; under ~1000 ms is fine for a quiz.');
   console.log('Event loop p99 above ~100 ms or CPU near 100 % means the server is at its limit.');
-  process.exit(joined === PLAYERS && !errList.some(([k]) => !k.includes('retried')) ? 0 : 1);
+  const passed = joined === PLAYERS && !errList.some(([k]) => !k.includes('retried'));
+
+  // Store the result on the server, so it appears under Admin -> Server status.
+  const summarise = (arr) => ({ p50: pct(arr, 50), p95: pct(arr, 95), p99: pct(arr, 99), max: arr.length ? Math.max(...arr) : null, count: arr.length });
+  const latencies = { join: summarise(joinLatency), 'answer accepted': summarise(answerLatency) };
+  for (const [l, arr] of Object.entries(phaseLatency)) latencies[l] = summarise(arr);
+  const peakOf = (f) => (peaks.length ? Math.max(...peaks.map(f)) : null);
+  const summary = {
+    playersRequested: PLAYERS, playersJoined: joined, questions: QUESTIONS, transport: TRANSPORT,
+    durationS: Math.round((now() - t0Run) / 1000), disconnects, passed, latencies, errors,
+    server: {
+      cpuPeak: peakOf((s) => s.cpuPercent), rssStartMB: server.samples[0]?.memory.rssMB ?? null, rssPeakMB: peakOf((s) => s.memory.rssMB),
+      loopP99Peak: peakOf((s) => s.eventLoopDelayMs.p99), loopMaxPeak: peakOf((s) => s.eventLoopDelayMs.max),
+    },
+  };
+  try {
+    await api('POST', '/admin/loadtests', summary);
+    console.log('\nSaved: see Admin → Server status for this result.');
+  } catch {
+    console.log('\n(Result not saved on the server: an administrator account is needed for that.)');
+  }
+  process.exit(passed ? 0 : 1);
 }
 
 main().catch((e) => {

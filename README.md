@@ -201,6 +201,7 @@ docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
 
 - The tool creates a temporary quiz called *Load test* and deletes it afterwards. The finished game stays visible under **History**.
 - A game allows 200 players by default. To test more, set `MAX_PLAYERS` on the server first.
+- The result is also stored on the server: see **Server status** below.
 - Use an administrator account, otherwise the server figures (CPU, memory) are not shown.
 - Run it outside quiz evenings: it uses your server for real.
 
@@ -217,6 +218,18 @@ docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
 | 1000 | 57 ms | 59 ms | 13 % | 128 MB |
 
 On a small cloud server (1 vCPU, 512 MB) the app itself has plenty of headroom for hundreds of players. In practice, the venue's Wi-Fi and the reverse proxy are more likely to be the limit than the app.
+
+## Server status
+
+<p align="center"><img src="docs/screenshots/admin-server-status.webp" alt="Server status page during a load test: live CPU, memory, delay and player charts" width="900"></p>
+
+Administrators find **Server status** in the admin menu. The page refreshes every 2 seconds and shows:
+- **Live figures**, each with a status label (*Calm*, *Busy* or *At its limit*): CPU (as a share of one core), memory (compared with the container's memory limit, when one is set), server delay (event loop, p99), connected players and running games, version and uptime.
+- **Charts of the last 15 minutes** for CPU, memory, delay and players. Point at a chart to see exact values, or open *Show as table*. The server collects these figures itself, so the history is there even if the page was closed during the quiz.
+- **Running games**, with quiz, quiz master, current question and connected players.
+- **Load test results**, which the load test tool stores automatically. Each result gets a verdict, and you can expand it for all response times and server figures.
+
+The same figures are available as JSON for monitoring tools at `/api/admin/stats` (administrators only).
 
 ## Publishing to Docker Hub
 

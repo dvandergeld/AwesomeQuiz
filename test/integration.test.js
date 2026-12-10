@@ -260,6 +260,42 @@ test('server stats are available to administrators only', async () => {
   assert.equal((await fetch(`${BASE}/api/admin/stats`)).status, 401);
 });
 
+test('server status history and stored load test results (admins only)', async () => {
+  await new Promise((r) => setTimeout(r, 2200)); // at least one sample from the server's own sampler
+  const st = await api('GET', '/admin/status?since=0');
+  assert.equal(st.status, 200);
+  assert.ok(st.body.samples.length >= 1);
+  assert.equal(typeof st.body.samples[0].t, 'number');
+  assert.ok(Array.isArray(st.body.games));
+  const newer = await api('GET', `/admin/status?since=${st.body.samples.at(-1).t}`);
+  assert.equal(newer.body.samples.length, 0); // only samples after `since`
+
+  // Stored results are sanitised: unknown fields dropped, numbers clamped, labels cleaned.
+  const posted = await api('POST', '/admin/loadtests', {
+    playersRequested: 10, playersJoined: 10, questions: 2, transport: 'evil', passed: true, injected: '<script>',
+    latencies: { 'result shown (all answered)': { p50: 5, p95: 9, p99: 12, max: 14, count: 20 }, 'bad\u0000label': { p95: -50 } },
+    errors: {}, server: { cpuPeak: 12.5, rssPeakMB: 90, rssStartMB: 70, loopP99Peak: 3, loopMaxPeak: 20 },
+  });
+  assert.equal(posted.status, 201);
+  const list = (await api('GET', '/admin/loadtests')).body.loadtests;
+  const lt = list.find((x) => x.id === posted.body.id);
+  assert.equal(lt.transport, 'auto');
+  assert.equal(lt.injected, undefined);
+  assert.equal(lt.latencies['result shown (all answered)'].p95, 9);
+  assert.equal(lt.latencies.badlabel.p95, 0);
+  assert.equal((await api('GET', '/admin/status')).body.latestLoadtest, posted.body.id);
+
+  // Quiz masters (non-admins) cannot see or change any of it.
+  const login = await api('POST', '/auth/login', { username: 'statshost', password: 'stats-host-pass-1' }, { 'X-Forwarded-For': '198.51.100.22' });
+  const hostCookie = login.res.headers.get('set-cookie').split(';')[0];
+  assert.equal((await api('GET', '/admin/status', null, { cookie: hostCookie })).status, 403);
+  assert.equal((await api('GET', '/admin/loadtests', null, { cookie: hostCookie })).status, 403);
+  assert.equal((await api('POST', '/admin/loadtests', {}, { cookie: hostCookie })).status, 403);
+
+  assert.equal((await api('DELETE', `/admin/loadtests/${lt.id}`)).status, 200);
+  assert.ok(!(await api('GET', '/admin/loadtests')).body.loadtests.some((x) => x.id === lt.id));
+});
+
 test('incomplete quiz cannot be started', async () => {
   const { body } = await api('POST', '/quizzes', { title: 'Empty' });
   const r = await api('POST', '/games', { quizId: body.quiz.id });

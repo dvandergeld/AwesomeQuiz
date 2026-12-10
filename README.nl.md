@@ -172,6 +172,7 @@ docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
 
 - De tool maakt een tijdelijke quiz *Load test* aan en verwijdert die daarna weer. Het gespeelde spel blijft wel zichtbaar onder **Geschiedenis**.
 - Een spel staat standaard 200 spelers toe. Wil je met meer testen, stel dan eerst `MAX_PLAYERS` in op de server.
+- De uitslag wordt ook op de server bewaard: zie **Serverstatus** hieronder.
 - Gebruik een beheerdersaccount, anders ontbreken de servercijfers (CPU, geheugen).
 - Draai de test niet tijdens een quizavond: hij belast je server echt.
 
@@ -188,6 +189,18 @@ docker run --rm -it --entrypoint node dvandergeld/awesomequiz \
 | 1000 | 57 ms | 59 ms | 13% | 128 MB |
 
 Op een kleine cloudserver (1 vCPU, 512 MB) heeft de app zelf ruim genoeg reserve voor honderden spelers. In de praktijk is eerder de wifi op de locatie of de reverse proxy de grens dan de app.
+
+## Serverstatus
+
+<p align="center"><img src="docs/screenshots/admin-server-status.webp" alt="Pagina Serverstatus tijdens een loadtest: live grafieken van CPU, geheugen, vertraging en spelers" width="900"></p>
+
+Beheerders vinden **Serverstatus** in het menu van het beheer. De pagina ververst elke 2 seconden en toont:
+- **Live cijfers**, elk met een statuslabel (*Rustig*, *Druk* of *Aan de grens*): CPU (als deel van één kern), geheugen (ten opzichte van de geheugenlimiet van de container, als die is ingesteld), vertraging van de server (event loop, p99), verbonden spelers en lopende spellen, versie en uptime.
+- **Grafieken van het afgelopen kwartier** voor CPU, geheugen, vertraging en spelers. Wijs een grafiek aan voor de precieze waarden, of open *Toon als tabel*. De server verzamelt de cijfers zelf, dus de geschiedenis is er ook als de pagina tijdens de quiz dicht was.
+- **Lopende spellen**, met quiz, quizmaster, huidige vraag en verbonden spelers.
+- **Uitslagen van loadtests**, die de stresstest-tool automatisch opslaat. Elke uitslag krijgt een oordeel, en je kunt hem openklappen voor alle reactietijden en servercijfers.
+
+Voor monitoringtools zijn dezelfde cijfers als JSON beschikbaar via `/api/admin/stats` (alleen voor beheerders).
 
 ## Publiceren op Docker Hub
 

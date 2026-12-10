@@ -43,6 +43,10 @@ Supported platforms: `linux/amd64` and `linux/arm64` (e.g. Raspberry Pi 4/5, App
 
 ![Podium](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/presenter-podium.webp)
 
+**Server status** for administrators: live CPU, memory, delay and players, plus stored load test results
+
+![Server status page](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/admin-server-status.webp)
+
 **Six themes**: Aurora, Ocean, Sunset, Forest, Midnight and Bumblebee (yellow/black)
 
 ![Six colour themes](https://raw.githubusercontent.com/dvandergeld/AwesomeQuiz/HEAD/docs/screenshots/themes.webp)
@@ -156,7 +160,7 @@ docker run --rm -it --entrypoint node __IMAGE__:latest \
   tools/loadtest.mjs --url https://quiz.example.com --username admin --password 'your-password' --players 200
 ```
 
-Run it from another computer than the server. A game allows 200 players by default (`MAX_PLAYERS`). Measured with 1000 simulated players, every phone received the results within 70 ms, using 13 % of one CPU core and 128 MB of memory. See the [GitHub README](https://github.com/dvandergeld/AwesomeQuiz#load-testing) for all options.
+Run it from another computer than the server. A game allows 200 players by default (`MAX_PLAYERS`). Results are stored on the server and appear in the admin under **Server status**, together with live CPU, memory and delay charts of the last 15 minutes. Measured with 1000 simulated players, every phone received the results within 70 ms, using 13 % of one CPU core and 128 MB of memory. See the [GitHub README](https://github.com/dvandergeld/AwesomeQuiz#load-testing) for all options.
 
 ## Troubleshooting
 

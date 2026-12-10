@@ -10,8 +10,8 @@ import {
   sanitizeQuizInput, quizIssues, loadQuiz, listQuizzes, createQuiz, updateQuiz, deleteQuiz, getQuizRow,
   canAccessQuiz, TIME_LIMITS, LIMITS,
 } from '../quizzes.js';
-import { createGame, activeGamesForHost, liveStats } from '../game/manager.js';
-import { serverStats } from '../stats.js';
+import { createGame, activeGamesForHost, allActiveGames } from '../game/manager.js';
+import { serverStats, statusSince } from '../stats.js';
 import { config } from '../config.js';
 
 export const api = express.Router();
@@ -200,7 +200,62 @@ api.put('/settings', requireAdmin, (req, res) => {
 });
 
 // ---------- server health (admin) ----------
-api.get('/admin/stats', requireAdmin, (_req, res) => res.json(serverStats({ ...liveStats(), version: config.version })));
+api.get('/admin/stats', requireAdmin, (_req, res) => res.json(serverStats({ version: config.version })));
+
+api.get('/admin/status', requireAdmin, (req, res) => {
+  const since = Number(req.query.since) || 0;
+  const latestTest = db.prepare('SELECT MAX(id) AS id FROM loadtests').get().id || 0;
+  res.json({ ...statusSince(since), version: config.version, games: allActiveGames(), latestLoadtest: latestTest });
+});
+
+// ---------- load test results (sent by tools/loadtest.mjs) ----------
+const num = (v, max = 1e9) => (Number.isFinite(Number(v)) ? Math.min(Math.max(Number(v), 0), max) : null);
+const label = (v) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80);
+
+/** Keep only known fields with sane values: the summary is shown to every administrator. */
+function sanitizeLoadtest(b) {
+  const lat = {};
+  for (const [k, v] of Object.entries(b?.latencies || {}).slice(0, 20)) {
+    lat[label(k)] = { p50: num(v?.p50), p95: num(v?.p95), p99: num(v?.p99), max: num(v?.max), count: num(v?.count) };
+  }
+  const errors = {};
+  for (const [k, v] of Object.entries(b?.errors || {}).slice(0, 20)) errors[label(k)] = num(v);
+  const s = b?.server || {};
+  return {
+    playersRequested: num(b?.playersRequested, 100000),
+    playersJoined: num(b?.playersJoined, 100000),
+    questions: num(b?.questions, 1000),
+    transport: ['auto', 'websocket', 'polling'].includes(b?.transport) ? b.transport : 'auto',
+    durationS: num(b?.durationS),
+    disconnects: num(b?.disconnects),
+    passed: b?.passed === true,
+    latencies: lat,
+    errors,
+    server: {
+      cpuPeak: num(s.cpuPeak), rssStartMB: num(s.rssStartMB), rssPeakMB: num(s.rssPeakMB),
+      loopP99Peak: num(s.loopP99Peak), loopMaxPeak: num(s.loopMaxPeak),
+    },
+  };
+}
+
+api.get('/admin/loadtests', requireAdmin, (_req, res) => {
+  const rows = db.prepare(`SELECT l.id, l.summary, l.created_at, u.display_name, u.username FROM loadtests l
+    LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 50`).all();
+  res.json({ loadtests: rows.map((r) => ({ id: r.id, createdAt: r.created_at, by: r.display_name || r.username || null, ...JSON.parse(r.summary) })) });
+});
+
+api.post('/admin/loadtests', requireAdmin, (req, res) => {
+  const summary = sanitizeLoadtest(req.body);
+  const r = db.prepare('INSERT INTO loadtests(user_id, summary, created_at) VALUES (?, ?, ?)').run(req.user.id, JSON.stringify(summary), now());
+  // keep the most recent 100
+  db.prepare('DELETE FROM loadtests WHERE id NOT IN (SELECT id FROM loadtests ORDER BY id DESC LIMIT 100)').run();
+  res.status(201).json({ id: Number(r.lastInsertRowid) });
+});
+
+api.delete('/admin/loadtests/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM loadtests WHERE id = ?').run(Number(req.params.id));
+  res.json({ ok: true });
+});
 
 // ---------- users (admin) ----------
 api.get('/users', requireAdmin, (_req, res) => {

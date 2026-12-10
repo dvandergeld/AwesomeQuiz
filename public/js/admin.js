@@ -84,7 +84,13 @@ const routes = [
   [/^\/history$/, renderHistory],
   [/^\/settings$/, renderSettings],
   [/^\/users$/, renderUsers, { admin: true }],
+  [/^\/status$/, renderStatus, { admin: true }],
 ];
+
+async function renderStatus() {
+  const { renderStatusPage } = await import('./statusPage.js');
+  await renderStatusPage({ layout, pageHead, handleError, onLeave: (fn) => { cleanup = fn; } });
+}
 
 function currentPath() {
   const raw = location.hash.replace(/^#/, '') || '/';
@@ -130,6 +136,7 @@ function layout(active, ...content) {
     ['/history', 'history', t('nav.history')],
     ['/settings', 'settings', t('nav.settings')],
     state.user.role === 'admin' ? ['/users', 'users', t('nav.users')] : null,
+    state.user.role === 'admin' ? ['/status', 'activity', t('nav.status')] : null,
   ].filter(Boolean);
   mount(app,
     h('div.shell',
