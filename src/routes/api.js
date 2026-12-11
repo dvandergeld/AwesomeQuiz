@@ -227,6 +227,7 @@ function sanitizeLoadtest(b) {
     questions: num(b?.questions, 1000),
     transport: ['auto', 'websocket', 'polling'].includes(b?.transport) ? b.transport : 'auto',
     durationS: num(b?.durationS),
+    rttMs: num(b?.rttMs, 60000),
     disconnects: num(b?.disconnects),
     passed: b?.passed === true,
     latencies: lat,

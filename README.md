@@ -229,6 +229,19 @@ Administrators find **Server status** in the admin menu. The page refreshes ever
 - **Running games**, with quiz, quiz master, current question and connected players.
 - **Load test results**, which the load test tool stores automatically. Each result gets a verdict, and you can expand it for all response times and server figures.
 
+Each result gets a verdict (*Good*, *Borderline* or *Problems*). Expand a result to see **why**: every criterion with its measured value and norm. *How is the verdict decided?* on the page lists all norms:
+
+| Criterion | Good | Borderline |
+|---|---|---|
+| All players could join, no errors | yes | – (otherwise Problems) |
+| Disconnects | 0 | up to 1% of players |
+| Delivery to all phones after *Next* (p95, server time) | ≤ 250 ms | ≤ 1000 ms |
+| Difference between phones for automatic steps (p95) | ≤ 250 ms | ≤ 1000 ms |
+| Server delay (event loop p99, peak) | ≤ 50 ms | ≤ 100 ms |
+| CPU peak (one core) | ≤ 70 % | ≤ 90 % |
+
+The tool measures the network round trip between the test computer and the server before the test and subtracts it, so the verdict is about the server and not about where you ran the test. Joining time is shown but not judged: it includes setting up a (secure) connection.
+
 The same figures are available as JSON for monitoring tools at `/api/admin/stats` (administrators only).
 
 ## Publishing to Docker Hub

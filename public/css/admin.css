@@ -481,3 +481,20 @@
   .lt-details > td { display: table-cell !important; }
   .stat-value { font-size: 1.6rem; }
 }
+
+/* load test verdict: criteria with measured value and norm */
+.lt-verdict { background: var(--surface); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+.lt-verdict h4 { font-size: .95rem; margin-bottom: 8px; }
+.crit-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.crit { display: flex; gap: 10px; align-items: flex-start; }
+.crit-icon { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: .8rem; margin-top: 1px; }
+.crit-good .crit-icon { background: #e6f6e9; color: #0aac23; }
+.crit-warning .crit-icon { background: #fff4d6; color: #c98a00; }
+.crit-critical .crit-icon { background: #fde5e5; color: #dc3c3d; }
+.crit-text { display: flex; flex-direction: column; gap: 1px; font-size: .9rem; min-width: 0; }
+.crit-text strong { font-weight: 800; }
+.crit-norm { color: var(--ink-3); font-size: .82rem; font-weight: 600; }
+.verdict-help { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-s); padding: 12px 18px; margin-bottom: 14px; }
+.verdict-help summary { cursor: pointer; font-weight: 800; }
+.verdict-help p { margin: 10px 0; font-size: .9rem; color: var(--ink-2); max-width: 90ch; }
+.verdict-help td { vertical-align: top; font-size: .88rem; }

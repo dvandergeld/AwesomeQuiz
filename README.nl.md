@@ -200,6 +200,19 @@ Beheerders vinden **Serverstatus** in het menu van het beheer. De pagina ververs
 - **Lopende spellen**, met quiz, quizmaster, huidige vraag en verbonden spelers.
 - **Uitslagen van loadtests**, die de stresstest-tool automatisch opslaat. Elke uitslag krijgt een oordeel, en je kunt hem openklappen voor alle reactietijden en servercijfers.
 
+Elke uitslag krijgt een oordeel (*Prima*, *Matig* of *Problemen*). Klap een uitslag open om te zien **waarom**: elk criterium met de gemeten waarde en de norm. Onder *Hoe wordt het oordeel bepaald?* op de pagina staan alle normen:
+
+| Criterium | Prima | Matig |
+|---|---|---|
+| Alle spelers konden meedoen, geen fouten | ja | – (anders Problemen) |
+| Verbroken verbindingen | 0 | tot 1% van de spelers |
+| Doorgeven aan alle telefoons na *Volgende* (p95, servertijd) | ≤ 250 ms | ≤ 1000 ms |
+| Verschil tussen telefoons bij automatische stappen (p95) | ≤ 250 ms | ≤ 1000 ms |
+| Vertraging van de server (event loop p99, piek) | ≤ 50 ms | ≤ 100 ms |
+| CPU-piek (één kern) | ≤ 70% | ≤ 90% |
+
+De tool meet vóór de test de netwerk-rondreis tussen de testcomputer en de server en trekt die af. Het oordeel gaat dus over de server, niet over de plek vanwaar je test. De aanmeldtijd wordt getoond maar niet beoordeeld: die bevat het opzetten van een (beveiligde) verbinding.
+
 Voor monitoringtools zijn dezelfde cijfers als JSON beschikbaar via `/api/admin/stats` (alleen voor beheerders).
 
 ## Publiceren op Docker Hub

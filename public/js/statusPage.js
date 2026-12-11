@@ -162,14 +162,73 @@ function lineChart({ title, unit, format, domain, reference }) {
 // ---------------------------------------------------------------- load tests
 const LAT_KEYS = ['result shown (all answered)', 'scoreboard (after Next)', 'question announced (after Next)', 'answers opened (timer)', 'podium (after Next)', 'answer accepted', 'join'];
 
-function testVerdict(lt) {
-  if (!lt.passed) return 'critical';
-  const p95s = Object.values(lt.latencies || {}).map((l) => l.p95 ?? 0);
-  const worst = Math.max(0, ...p95s);
-  const loop = lt.server?.loopP99Peak ?? 0;
-  if (worst < 250 && loop < 50) return 'good';
-  if (worst < 1000 && loop < 100) return 'warning';
-  return 'critical';
+/**
+ * Criteria behind a load test verdict. Network time between the test computer and the server is
+ * subtracted where it applies, so the verdict is about the server, not about where the test ran.
+ * The verdict is the worst level of all criteria. Joining is shown but not judged: it includes
+ * setting up the connection (about three network round trips).
+ */
+export const NORMS = {
+  delivery: [250, 1000], // ms, p95 after Next minus one network round trip
+  spread: [250, 1000], // ms, p95 difference between phones for automatic steps
+  loop: [50, 100], // ms, event loop delay p99 (peak)
+  cpu: [70, 90], // % of one core (peak)
+};
+const levelOf = (v, [good, warn]) => (v <= good ? 'good' : v <= warn ? 'warning' : 'critical');
+const worstP95 = (lt, keys) => {
+  const vals = keys.map((k) => lt.latencies?.[k]?.p95).filter((v) => v != null);
+  return vals.length ? Math.max(...vals) : null;
+};
+
+function evaluateTest(lt) {
+  // Older results have no measured round trip; "answer accepted" is one round trip, a good estimate.
+  const rtt = lt.rttMs ?? lt.latencies?.['answer accepted']?.p50 ?? 0;
+  const realErrors = Object.entries(lt.errors || {}).filter(([k]) => !k.includes('retried'));
+  const criteria = [];
+  const allIn = lt.playersJoined === lt.playersRequested && realErrors.length === 0 && lt.passed !== false;
+  criteria.push({ key: 'players', level: allIn ? 'good' : 'critical', value: `${lt.playersJoined}/${lt.playersRequested} · ${realErrors.length ? realErrors.map(([k, v]) => `${k} ×${v}`).join(', ') : t('status.noErrors')}` });
+  const dc = lt.disconnects ?? 0;
+  criteria.push({ key: 'disconnects', level: dc === 0 ? 'good' : dc <= lt.playersRequested * 0.01 ? 'warning' : 'critical', value: String(dc) });
+  const next = worstP95(lt, ['question announced (after Next)', 'scoreboard (after Next)', 'podium (after Next)']);
+  if (next != null) {
+    const server = Math.max(0, next - rtt);
+    criteria.push({ key: 'delivery', level: levelOf(server, NORMS.delivery), value: t('status.crit.deliveryValue', { server: nf(server, 0), total: nf(next, 0), rtt: nf(rtt, 0) }), norm: NORMS.delivery });
+  }
+  const spread = worstP95(lt, ['result shown (all answered)', 'answers opened (timer)']);
+  if (spread != null) criteria.push({ key: 'spread', level: levelOf(spread, NORMS.spread), value: `${nf(spread, 0)} ms`, norm: NORMS.spread });
+  if (lt.server?.loopP99Peak != null) criteria.push({ key: 'loop', level: levelOf(lt.server.loopP99Peak, NORMS.loop), value: `${nf(lt.server.loopP99Peak)} ms`, norm: NORMS.loop });
+  if (lt.server?.cpuPeak != null) criteria.push({ key: 'cpu', level: levelOf(lt.server.cpuPeak, NORMS.cpu), value: `${nf(lt.server.cpuPeak)} %`, norm: NORMS.cpu, unit: '%' });
+  const order = ['good', 'warning', 'critical'];
+  const verdict = criteria.reduce((w, c) => (order.indexOf(c.level) > order.indexOf(w) ? c.level : w), 'good');
+  return { verdict, criteria, rtt };
+}
+
+function criteriaList(ev) {
+  return h('ul.crit-list', ev.criteria.map((c) => h(`li.crit.crit-${c.level}`,
+    h('span.crit-icon', icon({ good: 'check', warning: 'warning', critical: 'x' }[c.level])),
+    h('span.crit-text',
+      h('strong', t(`status.crit.${c.key}`)),
+      h('span', c.value),
+      c.norm ? h('span.crit-norm', t('status.crit.norm', { good: `${nf(c.norm[0], 0)} ${c.unit || 'ms'}`, warn: `${nf(c.norm[1], 0)} ${c.unit || 'ms'}` })) : h('span.crit-norm', t(`status.crit.${c.key}Norm`))))));
+}
+
+/** Explanation of how verdicts are made, shown above the list. */
+export function verdictHelp() {
+  const rows = [
+    ['players', t('status.crit.playersNorm')],
+    ['disconnects', t('status.crit.disconnectsNorm')],
+    ['delivery', t('status.crit.norm', { good: `${nf(NORMS.delivery[0], 0)} ms`, warn: `${nf(NORMS.delivery[1], 0)} ms` })],
+    ['spread', t('status.crit.norm', { good: `${nf(NORMS.spread[0], 0)} ms`, warn: `${nf(NORMS.spread[1], 0)} ms` })],
+    ['loop', t('status.crit.norm', { good: `${nf(NORMS.loop[0], 0)} ms`, warn: `${nf(NORMS.loop[1], 0)} ms` })],
+    ['cpu', t('status.crit.norm', { good: `${nf(NORMS.cpu[0], 0)} %`, warn: `${nf(NORMS.cpu[1], 0)} %` })],
+  ];
+  return h('details.verdict-help',
+    h('summary', t('status.helpTitle')),
+    h('p', t('status.helpIntro')),
+    h('table.table.compact',
+      h('thead', h('tr', h('th', t('status.helpCriterion')), h('th', t('status.helpNorm')))),
+      h('tbody', rows.map(([k, norm]) => h('tr', h('td', h('strong', t(`status.crit.${k}`)), h('br'), h('span.muted', t(`status.crit.${k}Help`))), h('td', norm))))),
+    h('p', t('status.helpNetwork')));
 }
 
 function loadtestRows(list, reload) {
@@ -184,11 +243,16 @@ function loadtestRows(list, reload) {
   }
   return h('div.table-card.lt-table', h('table.table',
     h('thead', h('tr',
-      h('th', t('status.ltWhen')), h('th.num', t('status.ltPlayers')), h('th.num', t('status.ltResultP95')),
+      h('th', t('status.ltWhen')), h('th.num', t('status.ltPlayers')), h('th.num', t('status.ltNetwork')),
       h('th.num', t('status.ltCpu')), h('th.num', t('status.ltMemory')), h('th', t('status.ltVerdict')), h('th'))),
     h('tbody', list.map((lt) => {
-      const result = lt.latencies?.['result shown (all answered)'];
-      const details = h('tr.lt-details', { hidden: true }, h('td', { colspan: '7' }, h('div.lt-detail-grid',
+      const ev = evaluateTest(lt);
+      const details = h('tr.lt-details', { hidden: true }, h('td', { colspan: '7' },
+        h('div.lt-verdict',
+          h('h4', t('status.whyVerdict', { verdict: t(`status.verdict.${ev.verdict}`) })),
+          criteriaList(ev),
+          h('p.muted.small', t('status.rttNote', { rtt: nf(ev.rtt, 0) }))),
+        h('div.lt-detail-grid',
         h('div',
           h('h4', t('status.ltTimes')),
           h('table.table.compact',
@@ -218,10 +282,10 @@ function loadtestRows(list, reload) {
       },
       h('td', h('strong', formatDate(lt.createdAt))),
       h('td.num', `${lt.playersJoined}/${lt.playersRequested}`),
-      h('td.num', result?.p95 == null ? '–' : `${nf(result.p95, 0)} ms`),
+      h('td.num', `${lt.rttMs == null ? '~' : ''}${nf(ev.rtt, 0)} ms`),
       h('td.num', lt.server?.cpuPeak == null ? '–' : `${nf(lt.server.cpuPeak)} %`),
       h('td.num', lt.server?.rssPeakMB == null ? '–' : `${nf(lt.server.rssPeakMB, 0)} MB`),
-      h('td', statusChip(testVerdict(lt), 'verdict')),
+      h('td', statusChip(ev.verdict, 'verdict')),
       h('td.num', h('button.icon-btn.danger', {
         type: 'button', title: t('common.delete'), 'aria-label': t('common.delete'),
         onclick: async () => {
@@ -338,6 +402,7 @@ export async function renderStatusPage({ layout, pageHead, handleError, onLeave 
     gamesBox,
     h('h2.section-title', t('status.loadtests')),
     h('p.muted.section-sub', t('status.loadtestsSub')),
+    verdictHelp(),
     testsBox);
 
   onLeave(() => { stopped = true; clearTimeout(timer); });

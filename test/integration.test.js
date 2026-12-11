@@ -272,7 +272,7 @@ test('server status history and stored load test results (admins only)', async (
 
   // Stored results are sanitised: unknown fields dropped, numbers clamped, labels cleaned.
   const posted = await api('POST', '/admin/loadtests', {
-    playersRequested: 10, playersJoined: 10, questions: 2, transport: 'evil', passed: true, injected: '<script>',
+    playersRequested: 10, playersJoined: 10, questions: 2, transport: 'evil', passed: true, injected: '<script>', rttMs: 84,
     latencies: { 'result shown (all answered)': { p50: 5, p95: 9, p99: 12, max: 14, count: 20 }, 'bad\u0000label': { p95: -50 } },
     errors: {}, server: { cpuPeak: 12.5, rssPeakMB: 90, rssStartMB: 70, loopP99Peak: 3, loopMaxPeak: 20 },
   });
@@ -280,6 +280,7 @@ test('server status history and stored load test results (admins only)', async (
   const list = (await api('GET', '/admin/loadtests')).body.loadtests;
   const lt = list.find((x) => x.id === posted.body.id);
   assert.equal(lt.transport, 'auto');
+  assert.equal(lt.rttMs, 84); // network round trip measured by the tool is kept
   assert.equal(lt.injected, undefined);
   assert.equal(lt.latencies['result shown (all answered)'].p95, 9);
   assert.equal(lt.latencies.badlabel.p95, 0);

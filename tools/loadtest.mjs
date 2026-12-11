@@ -168,8 +168,17 @@ async function main() {
 
   await api('POST', '/auth/login', { username: USERNAME, password: PASSWORD });
   const health = await fetch(`${URL_}/healthz`).then((r) => r.json()).catch(() => ({}));
+  // Network round trip between this computer and the server: every response time below includes it.
+  const rttSamples = [];
+  for (let i = 0; i < 10; i++) {
+    const t = now();
+    await fetch(`${URL_}/healthz`).then((r) => r.arrayBuffer()).catch(() => {});
+    rttSamples.push(now() - t);
+  }
+  const RTT = Math.round(pct(rttSamples, 50));
   const first = await pollStats();
   console.log(`Server version ${health.version || '?'}${first ? '' : ' · server stats unavailable (log in as an administrator to see CPU and memory)'}`);
+  console.log(`Network round trip to the server: ~${RTT} ms (included in every response time below)`);
 
   const letters = ['A', 'B', 'C', 'D'];
   const quiz = (await api('POST', '/quizzes', {
@@ -278,7 +287,9 @@ async function main() {
   }
   const errList = Object.entries(errors);
   console.log(`\nErrors: ${errList.length ? errList.map(([k, v]) => `${k} ×${v}`).join(', ') : 'none'}`);
-  console.log('\nHow to read this: response times under ~250 ms feel instant; under ~1000 ms is fine for a quiz.');
+  console.log(`\nNetwork round trip to the server: ~${RTT} ms. Times "after Next" and "answer accepted" include one round trip,`);
+  console.log('joining also includes setting up the (secure) connection, which takes extra round trips. The verdict on the Server status page subtracts the network.');
+  console.log('How to read this: response times under ~250 ms feel instant; under ~1000 ms is fine for a quiz.');
   console.log('Event loop p99 above ~100 ms or CPU near 100 % means the server is at its limit.');
   const passed = joined === PLAYERS && !errList.some(([k]) => !k.includes('retried'));
 
@@ -288,7 +299,7 @@ async function main() {
   for (const [l, arr] of Object.entries(phaseLatency)) latencies[l] = summarise(arr);
   const peakOf = (f) => (peaks.length ? Math.max(...peaks.map(f)) : null);
   const summary = {
-    playersRequested: PLAYERS, playersJoined: joined, questions: QUESTIONS, transport: TRANSPORT,
+    playersRequested: PLAYERS, playersJoined: joined, questions: QUESTIONS, transport: TRANSPORT, rttMs: RTT,
     durationS: Math.round((now() - t0Run) / 1000), disconnects, passed, latencies, errors,
     server: {
       cpuPeak: peakOf((s) => s.cpuPercent), rssStartMB: server.samples[0]?.memory.rssMB ?? null, rssPeakMB: peakOf((s) => s.memory.rssMB),
